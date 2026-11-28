@@ -45,9 +45,10 @@ fi
 timeout 240 adb -e shell am instrument -w -r \
   -e notClass com.example.gptasistan.BackupInstallationTest \
   com.example.gptasistan.genesis.test/androidx.test.runner.AndroidJUnitRunner 2>&1 |
-  tee "$evidence_dir/instrumentation-result.txt"
+  tee "$evidence_dir/instrumentation-result.txt" || instr_rc=$?
 
 timeout 30 adb -e pull /sdcard/Android/data/com.example.gptasistan.genesis/files/ui-evidence "$evidence_dir/ui-evidence" >/dev/null 2>&1 || true
+if [ "${instr_rc:-0}" != 0 ]; then exit "$instr_rc"; fi
 python3 scripts/android_instrumentation_evidence.py \
   "$evidence_dir/instrumentation-result.txt" "$apk_dir" \
   "$evidence_dir/instrumentation-summary.json"

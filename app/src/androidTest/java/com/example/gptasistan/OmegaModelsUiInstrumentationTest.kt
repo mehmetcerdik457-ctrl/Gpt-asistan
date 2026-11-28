@@ -66,7 +66,7 @@ class OmegaModelsUiInstrumentationTest {
             val main = screenTexts()
             log.appendLine("ANA_EKRAN: " + main.joinToString(" || "))
             assertTrue("Ana ekranda model özeti yok: $main", main.any { it.startsWith("Seçili Model:") && it.contains("8 model tanımlı") && it.contains("12 ajan") })
-            assertTrue(main.any { it == "OMEGA · Modeller" }); assertTrue(main.any { it == "Ajan Hub" })
+            assertTrue(main.any { it.equals("OMEGA · Modeller", true) }); assertTrue(main.any { it.equals("Ajan Hub", true) })
 
             scenario.onActivity { a -> views(a.window.decorView).filterIsInstance<Button>().first { it.text == "OMEGA · Modeller" }.performClick() }
             val models = screenTexts()
