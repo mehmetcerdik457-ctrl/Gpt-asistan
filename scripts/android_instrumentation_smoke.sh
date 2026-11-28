@@ -47,6 +47,7 @@ timeout 240 adb -e shell am instrument -w -r \
   com.example.gptasistan.genesis.test/androidx.test.runner.AndroidJUnitRunner 2>&1 |
   tee "$evidence_dir/instrumentation-result.txt"
 
+timeout 30 adb -e pull /sdcard/Android/data/com.example.gptasistan.genesis/files/ui-evidence "$evidence_dir/ui-evidence" >/dev/null 2>&1 || true
 python3 scripts/android_instrumentation_evidence.py \
   "$evidence_dir/instrumentation-result.txt" "$apk_dir" \
   "$evidence_dir/instrumentation-summary.json"
