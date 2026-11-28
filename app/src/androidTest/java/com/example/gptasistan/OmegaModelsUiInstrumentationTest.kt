@@ -44,6 +44,13 @@ class OmegaModelsUiInstrumentationTest {
         }
         return out
     }
+    private fun allNodes(): List<AccessibilityNodeInfo> {
+        val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val out = mutableListOf<AccessibilityNodeInfo>()
+        fun walk(n: AccessibilityNodeInfo?) { if (n == null) return; out += n; for (i in 0 until n.childCount) walk(n.getChild(i)) }
+        walk(ui.rootInActiveWindow); ui.windows.forEach { walk(it.root) }
+        return out
+    }
     private fun back() {
         InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
         Thread.sleep(800)
@@ -72,13 +79,40 @@ class OmegaModelsUiInstrumentationTest {
             val models = screenTexts()
             log.appendLine("MODELLER_DIYALOG: " + models.joinToString(" || "))
             listOf("OpenAI", "Gemini", "Claude", "Grok").forEach { k -> assertTrue("$k ekranda yok: $models", models.any { it.contains(k) }) }
+            OmegaModelCatalog.providers.forEach { p -> assertTrue("Model satiri yok: ${p.title}", models.any { it.contains(p.title) }) }
+            log.appendLine("MODEL_KONTROL: ${OmegaModelCatalog.providers.size}/${OmegaModelCatalog.providers.size} model ekranda PASS")
             back()
 
             scenario.onActivity { a -> views(a.window.decorView).filterIsInstance<Button>().first { it.text == "Ajan Hub" }.performClick() }
             val agents = screenTexts()
             log.appendLine("AJAN_DIYALOG: " + agents.joinToString(" || "))
             assertTrue("Ajan listesi ekranda yok: $agents", agents.any { it.contains("Kod yazma ajanı") } && agents.any { it.startsWith("Ajan · ") })
+            val seen = agents.toMutableSet()
+            for (step in 0 until 6) {
+                val scrolled = allNodes().filter { it.isScrollable }.any { it.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) }
+                Thread.sleep(600)
+                if (!scrolled && step > 0) break
+                seen += screenTexts()
+            }
+            val missing = OmegaAgentProfiles.all.filter { p -> seen.none { it == "Ajan · " + p.title } }
+            log.appendLine("AJAN_KAYDIRMA_SONRASI: " + seen.filter { it.startsWith("Ajan · ") }.sorted().joinToString(" || "))
+            assertTrue("Ekranda gorunmeyen ajanlar: ${missing.map { it.title }}", missing.isEmpty())
+            log.appendLine("AJAN_KONTROL: ${OmegaAgentProfiles.all.size}/${OmegaAgentProfiles.all.size} ajan ekranda PASS")
             back()
+            scenario.onActivity { a -> views(a.window.decorView).filterIsInstance<Button>().first { it.text == "Ayarlar · API Anahtarı" }.performClick() }
+            val keys = screenTexts()
+            log.appendLine("API_ANAHTARI_DIYALOG: " + keys.joinToString(" || "))
+            listOf("Gemini", "Grok", "OpenAI").forEach { k -> assertTrue("$k anahtar satiri yok: $keys", keys.any { it.contains(k) && it.contains("API anahtarı") }) }
+            val geminiNode = allNodes().first { it.text?.toString()?.contains("Gemini") == true && it.text.toString().contains("API anahtarı") }
+            var target: AccessibilityNodeInfo? = geminiNode
+            while (target != null && !target.isClickable) target = target.parent
+            assertTrue("Gemini satiri tiklanamadi", (target ?: geminiNode).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            Thread.sleep(800)
+            val setup = screenTexts()
+            log.appendLine("GEMINI_KURULUM: " + setup.joinToString(" || "))
+            assertTrue("Gemini anahtar alani yok: $setup", setup.any { it.contains("Gemini") && it.contains("yapılandırması") } && setup.any { it.contains("Sağlayıcı API anahtarı") } && setup.any { it.contains("Güvenli kaydet", true) })
+            log.appendLine("API_ANAHTARI_KONTROL: Gemini/Grok/OpenAI satirlari + sifreli anahtar alani PASS")
+            back(); back()
         } finally {
             Log.i("OMEGA_UI_EVIDENCE", log.toString())
             runCatching {
