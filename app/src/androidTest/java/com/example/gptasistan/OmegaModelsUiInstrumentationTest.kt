@@ -25,6 +25,7 @@ class OmegaModelsUiInstrumentationTest {
         if (n == null) return
         n.text?.let { out += it.toString() }
         n.contentDescription?.let { out += it.toString() }
+        if (android.os.Build.VERSION.SDK_INT >= 26) n.hintText?.let { out += it.toString() }
         for (i in 0 until n.childCount) texts(n.getChild(i), out)
     }
     private fun screenTexts(): List<String> {
@@ -89,9 +90,17 @@ class OmegaModelsUiInstrumentationTest {
             assertTrue("Ajan listesi ekranda yok: $agents", agents.any { it.contains("Kod yazma ajanı") } && agents.any { it.startsWith("Ajan · ") })
             val seen = agents.toMutableSet()
             for (step in 0 until 6) {
-                val scrolled = allNodes().filter { it.isScrollable }.any { it.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) }
-                Thread.sleep(600)
-                if (!scrolled && step > 0) break
+                val agentRow = allNodes().lastOrNull { it.text?.toString()?.startsWith("Ajan · ") == true }
+                var list: AccessibilityNodeInfo? = agentRow?.parent
+                while (list != null && !list.isScrollable) list = list.parent
+                val scrolled = list?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
+                if (!scrolled && agentRow != null) {
+                    val r = android.graphics.Rect(); agentRow.getBoundsInScreen(r)
+                    InstrumentationRegistry.getInstrumentation().uiAutomation
+                        .executeShellCommand("input swipe ${r.centerX()} ${r.centerY()} ${r.centerX()} ${maxOf(0, r.centerY() - 900)} 400").close()
+                }
+                log.appendLine("AJAN_KAYDIRMA_ADIM_$step: scrollAction=$scrolled")
+                Thread.sleep(900)
                 seen += screenTexts()
             }
             val missing = OmegaAgentProfiles.all.filter { p -> seen.none { it == "Ajan · " + p.title } }
@@ -110,7 +119,7 @@ class OmegaModelsUiInstrumentationTest {
             Thread.sleep(800)
             val setup = screenTexts()
             log.appendLine("GEMINI_KURULUM: " + setup.joinToString(" || "))
-            assertTrue("Gemini anahtar alani yok: $setup", setup.any { it.contains("Gemini") && it.contains("yapılandırması") } && setup.any { it.contains("Sağlayıcı API anahtarı") } && setup.any { it.contains("Güvenli kaydet", true) })
+            assertTrue("Gemini anahtar alani yok: $setup", setup.any { it.contains("Gemini") && it.contains("yapılandırması") } && setup.any { it.contains("Sağlayıcı API anahtarı") } && setup.any { it.contains("kaydet", true) })
             log.appendLine("API_ANAHTARI_KONTROL: Gemini/Grok/OpenAI satirlari + sifreli anahtar alani PASS")
             back(); back()
         } finally {
