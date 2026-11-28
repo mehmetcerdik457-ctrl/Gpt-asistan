@@ -28,12 +28,16 @@ class OmegaModelsUiInstrumentationTest {
         if (android.os.Build.VERSION.SDK_INT >= 26) n.hintText?.let { out += it.toString() }
         for (i in 0 until n.childCount) texts(n.getChild(i), out)
     }
-    private fun screenTexts(): List<String> {
+    private fun ui(): android.app.UiAutomation {
         val ui = InstrumentationRegistry.getInstrumentation().getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
         ui.serviceInfo = ui.serviceInfo.apply {
             flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
                 android.accessibilityservice.AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS
         }
+        return ui
+    }
+    private fun screenTexts(): List<String> {
+        val ui = ui()
         var out = listOf<String>()
         for (i in 0 until 10) {
             Thread.sleep(700)
@@ -46,11 +50,23 @@ class OmegaModelsUiInstrumentationTest {
         return out
     }
     private fun allNodes(): List<AccessibilityNodeInfo> {
-        val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
-        val out = mutableListOf<AccessibilityNodeInfo>()
-        fun walk(n: AccessibilityNodeInfo?) { if (n == null) return; out += n; for (i in 0 until n.childCount) walk(n.getChild(i)) }
-        walk(ui.rootInActiveWindow); ui.windows.forEach { walk(it.root) }
+        val ui = ui()
+        var out = mutableListOf<AccessibilityNodeInfo>()
+        for (attempt in 0 until 10) {
+            out = mutableListOf()
+            fun walk(n: AccessibilityNodeInfo?) { if (n == null) return; out += n; for (i in 0 until n.childCount) walk(n.getChild(i)) }
+            walk(ui.rootInActiveWindow); ui.windows.forEach { walk(it.root) }
+            if (out.any { !it.text.isNullOrBlank() }) break
+            Thread.sleep(500)
+        }
         return out
+    }
+    private fun findNode(pred: (String) -> Boolean): AccessibilityNodeInfo? {
+        for (attempt in 0 until 10) {
+            allNodes().firstOrNull { n -> n.text?.toString()?.let(pred) == true }?.let { return it }
+            Thread.sleep(500)
+        }
+        return null
     }
     private fun back() {
         InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
@@ -112,7 +128,9 @@ class OmegaModelsUiInstrumentationTest {
             val keys = screenTexts()
             log.appendLine("API_ANAHTARI_DIYALOG: " + keys.joinToString(" || "))
             listOf("Gemini", "Grok", "OpenAI").forEach { k -> assertTrue("$k anahtar satiri yok: $keys", keys.any { it.contains(k) && it.contains("API anahtarı") }) }
-            val geminiNode = allNodes().first { it.text?.toString()?.contains("Gemini") == true && it.text.toString().contains("API anahtarı") }
+            val geminiNode = findNode { it.contains("Gemini") && it.contains("API anahtarı") }
+            assertNotNull("Gemini satiri erisilebilirlik agacinda bulunamadi", geminiNode)
+            geminiNode!!
             var target: AccessibilityNodeInfo? = geminiNode
             while (target != null && !target.isClickable) target = target.parent
             assertTrue("Gemini satiri tiklanamadi", (target ?: geminiNode).performAction(AccessibilityNodeInfo.ACTION_CLICK))
