@@ -28,11 +28,21 @@ class OmegaModelsUiInstrumentationTest {
         for (i in 0 until n.childCount) texts(n.getChild(i), out)
     }
     private fun screenTexts(): List<String> {
-        val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
-        Thread.sleep(1500)
-        val out = mutableListOf<String>()
-        ui.windows.forEach { w -> texts(w.root, out) }
-        return out.filter { it.isNotBlank() }
+        val ui = InstrumentationRegistry.getInstrumentation().getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+        ui.serviceInfo = ui.serviceInfo.apply {
+            flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
+                android.accessibilityservice.AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS
+        }
+        var out = listOf<String>()
+        for (i in 0 until 10) {
+            Thread.sleep(700)
+            val l = mutableListOf<String>()
+            texts(ui.rootInActiveWindow, l)
+            ui.windows.forEach { w -> texts(w.root, l) }
+            out = l.filter { it.isNotBlank() }
+            if (out.isNotEmpty()) break
+        }
+        return out
     }
     private fun back() {
         InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
