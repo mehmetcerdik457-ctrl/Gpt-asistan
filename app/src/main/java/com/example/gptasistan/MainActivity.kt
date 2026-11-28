@@ -557,7 +557,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 (if (selected) "✓ " else "") + entry.label
             } + "✎ Seçili sağlayıcının model kimliğini düzenle (Ultra vb.)"
         AlertDialog.Builder(this).setTitle("Çoklu model seçimi")
-            .setMessage("Otomatik Mod, kodlama ve genel sohbet görevlerinde yalnızca yapılandırılmış sağlayıcılar arasından seçim yapar. Görsel analizi için gerçek görsel yükleme henüz desteklenmiyor.")
             .setItems(labels.toTypedArray()) { _, index ->
                 if (!appUnlocked || storageBlocked) return@setItems
                 if (index == providers.size + 1) { showOmegaModelIdEditor(); return@setItems }
@@ -588,7 +587,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             OmegaAgentProfiles.all.map { "agent:" + it.id }
         val current = prefs.getString("omega_agent_mode", "auto")
         AlertDialog.Builder(this).setTitle("OMEGA Ajan Hub")
-            .setMessage("Ajan, görevin türüne göre seçili model için uzman talimatı hazırlar. Dosya analizinde içeriği sohbete ekle veya yapıştır. Kod çalıştırma ve dış sistem değişiklikleri bu sürümde otomatik yapılmaz.")
             .setItems(modes) { _, index ->
                 prefs.edit { putString("omega_agent_mode", ids[index]) }
                 connectionStatus.text = "Ajan modu: " + modes[index]
