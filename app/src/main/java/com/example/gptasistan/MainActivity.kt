@@ -127,7 +127,30 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             text = "E-posta ile doğrula"
             setOnClickListener { showEmailOtp() }
         })
+        // Only public catalog labels are visible before device authentication.
+        // Never read keys, account preferences, private records or run tools here.
+        locked.addView(ScrollView(this).apply { addView(publicOmegaCatalog()) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(locked)
+    }
+
+    private fun publicOmegaCatalog(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(TextView(this@MainActivity).apply {
+            text = "OMEGA · " + OmegaModelCatalog.providers.size + " model · " + OmegaAgentProfiles.all.size + " ajan"
+            textSize = 17f
+            setPadding(8, 12, 8, 8)
+        })
+        addView(TextView(this@MainActivity).apply {
+            text = "Model kataloğu (bağlantı doğrulanmadı)\n" + OmegaModelCatalog.providers.joinToString("\n") { it.title }
+            textSize = 14f
+            setPadding(8, 4, 8, 8)
+        })
+        addView(TextView(this@MainActivity).apply {
+            text = "Ajan profilleri (danışman rolleri)\n" + OmegaAgentProfiles.all.joinToString("\n") { it.title }
+            textSize = 14f
+            setPadding(8, 4, 8, 8)
+        })
     }
 
     @Suppress("DEPRECATION")
@@ -394,7 +417,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         })
         scroller = ScrollView(this)
         chatMessages = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(4, 8, 4, 8) }
-        scroller.addView(chatMessages)
+        scroller.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(publicOmegaCatalog())
+            addView(chatMessages)
+        })
         root.addView(scroller, LinearLayout.LayoutParams(-1, 0, 1f))
         val bottom = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         input = EditText(this).apply {
@@ -1130,7 +1157,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun handle(raw: String): Boolean {
-        if (session.state.value?.busy == true) return false
+        if (!appUnlocked || !foreground || !uiReady || storageBlocked || session.state.value?.busy == true) return false
+        // Answer explicit identity questions locally, without asking for a name or contacting a model.
+        val identityQuestion = raw.trim().trimEnd('?', '.', '!').lowercase(java.util.Locale.forLanguageTag("tr"))
+        if (identityQuestion in setOf("sen adını söyle", "adını söyle", "senin adın ne", "adın ne", "sen kimsin")) {
+            notice("Ben OMEGA, KRAL Asistan. Model ve ajan katalogları ana ekranda kullanılabilir.")
+            return true
+        }
         if (KralCore.parse(raw) is KralCommand.Chat) return sendOmegaChat(raw)
         return try {
             val command = KralCore.parse(raw)
