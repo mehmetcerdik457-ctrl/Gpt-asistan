@@ -80,7 +80,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         initialState = savedInstanceState
         backups.restorePendingState(savedInstanceState)
-        showLocked()
+        showHome()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -95,7 +95,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         visibleDialogs.toList().forEach { it.dismiss() }
         if (uiReady) contentRoot.visibility = View.INVISIBLE
         tts?.stop()
-        showLocked()
+        showHome()
     }
 
     // Android 15+ enforces edge-to-edge for modern targets. Protect lock and
@@ -109,29 +109,38 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun showLocked() {
-        val locked = layoutInflater.inflate(
-            R.layout.activity_main, findViewById<ViewGroup>(android.R.id.content), false
-        ) as LinearLayout
-        applySystemBarInsets(locked, 24, 48, 24, 24)
-        locked.findViewById<Button>(R.id.unlock_button).setOnClickListener {
-            unlock {
-                if (!uiReady) buildContent(initialState) else setContentView(contentRoot)
-                if (returnToPlayStatus) {
-                    returnToPlayStatus = false
-                    showPlaySubscriptions()
+    // The public catalogue is the actual start destination, not a credential prompt.
+    // Personal records, keys, payments and signed operations remain in the private workspace.
+    private fun showHome() {
+        val home = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 24, 24, 24)
+        }
+        applySystemBarInsets(home, 24, 24, 24, 24)
+        home.addView(TextView(this).apply {
+            text = "OMEGA · Modeller ve Ajanlar"
+            textSize = 22f
+            setPadding(8, 8, 8, 4)
+        })
+        home.addView(ScrollView(this).apply {
+            isFillViewport = true
+            addView(publicOmegaCatalog())
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        home.addView(Button(this).apply {
+            id = R.id.unlock_button
+            text = "Sohbet ve ayarlar"
+            isAllCaps = false
+            setOnClickListener {
+                unlock {
+                    if (!uiReady) buildContent(initialState) else setContentView(contentRoot)
+                    if (returnToPlayStatus) {
+                        returnToPlayStatus = false
+                        showPlaySubscriptions()
+                    }
                 }
             }
-        }
-        locked.addView(Button(this).apply {
-            text = "E-posta ile doğrula"
-            setOnClickListener { showEmailOtp() }
         })
-        // Only public catalog labels are visible before device authentication.
-        // Never read keys, account preferences, private records or run tools here.
-        locked.addView(ScrollView(this).apply { addView(publicOmegaCatalog()) },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        setContentView(locked)
+        setContentView(home)
     }
 
     private fun publicOmegaCatalog(): LinearLayout = LinearLayout(this).apply {
@@ -142,12 +151,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             setPadding(8, 12, 8, 8)
         })
         addView(TextView(this@MainActivity).apply {
-            text = "Model kataloğu (bağlantı doğrulanmadı)\n" + OmegaModelCatalog.providers.joinToString("\n") { it.title }
+            text = "Modeller · sağlayıcı kataloğu\n" + OmegaModelCatalog.providers.joinToString("\n") { it.title }
             textSize = 14f
             setPadding(8, 4, 8, 8)
         })
         addView(TextView(this@MainActivity).apply {
-            text = "Ajan profilleri (danışman rolleri)\n" + OmegaAgentProfiles.all.joinToString("\n") { it.title }
+            text = "Ajan Hub · danışman profilleri\n" + OmegaAgentProfiles.all.joinToString("\n") { it.title }
             textSize = 14f
             setPadding(8, 4, 8, 8)
         })
@@ -206,7 +215,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             return
         }
         if (resultCode == Activity.RESULT_OK) completeUnlock(action)
-        else { appUnlocked = false; showLocked() }
+        else { appUnlocked = false; showHome() }
     }
 
     private fun completeUnlock(action: (() -> Unit)?) {
@@ -380,6 +389,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         root.addView(selectedModelLabel)
         refreshModelSummary()
         root.addView(Button(this).apply { text = "Ayarlar · API Anahtarı"; setOnClickListener { showOmegaApiKeyDialog() } })
+        root.addView(Button(this).apply { text = "E-posta ayarları"; setOnClickListener { showEmailOtp() } })
         root.addView(Button(this).apply {
             text = getString(R.string.action_server_registration)
             setOnClickListener { unlock { showRegistration() } }
@@ -1356,7 +1366,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     override fun onResume() {
         super.onResume()
-        if (!appUnlocked && pendingUnlock == null && !storageBlocked) showLocked()
+        if (!appUnlocked && pendingUnlock == null && !storageBlocked) showHome()
     }
 
     override fun onStop() {

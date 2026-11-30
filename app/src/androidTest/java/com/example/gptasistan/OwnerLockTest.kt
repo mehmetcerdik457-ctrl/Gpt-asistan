@@ -26,7 +26,9 @@ class OwnerLockTest {
         try {
             scenario.onActivity { activity ->
                 val text = allText(activity.window.decorView)
-                assertTrue(text.contains("Kilidi aç"))
+                assertTrue(text.contains("OMEGA · Modeller ve Ajanlar"))
+                assertTrue(text.contains("Sohbet ve ayarlar"))
+                assertFalse(text.contains("Kilidi aç"))
                 assertFalse(text.contains("PRIVATE_TRANSCRIPT_SENTINEL"))
                 assertEquals(WindowManager.LayoutParams.FLAG_SECURE,
                     activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE)

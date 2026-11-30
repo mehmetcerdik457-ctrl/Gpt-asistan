@@ -39,7 +39,9 @@ class CihatHandoffDeviceTest {
         try {
             scenario.onActivity { activity ->
                 val text = allVisibleText(activity.window.decorView)
-                assertTrue(text.contains("Kilidi aç"))
+                assertTrue(text.contains("OMEGA · Modeller ve Ajanlar"))
+                assertTrue(text.contains("Sohbet ve ayarlar"))
+                assertFalse(text.contains("Kilidi aç"))
                 assertFalse(text.contains("CİHAT AI'ı aç (mevcut uygulama)"))
                 assertFalse(text.contains("Metni kopyala ve aç"))
                 assertFalse(text.contains("CİHAT yanıtını panodan al (önizleme)"))

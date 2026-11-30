@@ -222,7 +222,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Install canonical APK and check owner lock screen
+      - name: Install canonical APK and check public dashboard
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.sdk }}
@@ -518,8 +518,8 @@ jobs:
             test "$(adb -e shell getprop ro.kernel.qemu | tr -d '\r')" = 1
             timeout 60 adb -e install build/release/app-release.apk
             timeout 30 adb -e shell am start -W -n com.example.gptasistan.genesis/com.example.gptasistan.MainActivity
-            for attempt in $(seq 1 10); do timeout 15 adb -e shell uiautomator dump /sdcard/release-window.xml && adb -e pull /sdcard/release-window.xml release-window.xml && python3 -c 'import xml.etree.ElementTree as E; assert any(n.get("text")=="KRAL ASİSTAN — cihaz kilidiyle aç" for n in E.parse("release-window.xml").getroot().iter("node"))' && break; sleep 1; done
-            python3 -c 'import xml.etree.ElementTree as E; nodes=list(E.parse("release-window.xml").getroot().iter("node")); assert any(n.get("text")=="KRAL ASİSTAN — cihaz kilidiyle aç" for n in nodes), "Release owner lock missing"'
+            for attempt in $(seq 1 10); do timeout 15 adb -e shell uiautomator dump /sdcard/release-window.xml && adb -e pull /sdcard/release-window.xml release-window.xml && python3 -c 'import xml.etree.ElementTree as E; assert any(n.get("text")=="OMEGA · Modeller ve Ajanlar" for n in E.parse("release-window.xml").getroot().iter("node"))' && break; sleep 1; done
+            python3 -c 'import xml.etree.ElementTree as E; nodes=list(E.parse("release-window.xml").getroot().iter("node")); texts={n.get("text","") for n in nodes}; assert "OMEGA · Modeller ve Ajanlar" in texts and "OMEGA · 8 model · 12 ajan" in texts and "KRAL ASİSTAN — cihaz kilidiyle aç" not in texts, "Release public catalogue missing or startup credential screen present"; print("RELEASE_PUBLIC_CATALOG_PASS: 8 models / 12 agents; no startup credential screen")'
             adb -e shell pidof com.example.gptasistan.genesis
       - name: Upload signed release smoke evidence
         if: always()
