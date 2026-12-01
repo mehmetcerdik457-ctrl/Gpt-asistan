@@ -56,20 +56,22 @@ import xml.etree.ElementTree as ET
 
 nodes = list(ET.parse(Path('build/emulator/evidence/window.xml')).getroot().iter('node'))
 texts = {node.get('text', '') for node in nodes}
-assert 'KRAL ASİSTAN — cihaz kilidiyle aç' in texts, 'Owner lock title missing'
+assert 'OMEGA · Modeller ve Ajanlar' in texts, 'Public dashboard missing'
+assert 'OMEGA · 8 model · 12 ajan' in texts, 'Public catalogue count missing'
+assert 'KRAL ASİSTAN — cihaz kilidiyle aç' not in texts, 'Startup credential screen unexpectedly present'
 # The Android theme renders Button labels in uppercase on the emulator.
 assert any(node.get('class') == 'android.widget.Button'
            and node.get('package') == 'com.example.gptasistan.genesis'
            and node.get('clickable') == 'true' and node.get('enabled') == 'true'
-           and node.get('text', '').casefold() == 'kilidi aç'
-           for node in nodes), 'Owner unlock button missing'
+           and node.get('text', '').casefold() == 'sohbet ve ayarlar'
+           for node in nodes), 'Private workspace button missing'
 PY
     then
       break
     fi
   fi
   if [ "$attempt" = 10 ]; then
-    echo 'Owner lock screen did not appear' >&2
+    echo 'Public dashboard did not appear' >&2
     exit 1
   fi
   sleep 1
@@ -92,7 +94,8 @@ result = {
     'abi': 'x86_64',
     'installation_passed': True,
     'launch_passed': True,
-    'owner_lock_screen_visible': True,
+    'owner_lock_screen_visible': False,
+    'public_catalog_dashboard_visible': True,
     'owner_authentication_attempted': False,
     'persistence_on_emulator_tested': False,
     'physical_phone_tested': False,

@@ -268,7 +268,10 @@ class BackupPickerStateTest {
         assertNull(field("store").get(activity))
         fun texts(view: View): List<String> = (if (view is TextView) listOf(view.text.toString()) else emptyList()) +
             if (view is ViewGroup) (0 until view.childCount).flatMap { texts(view.getChildAt(it)) } else emptyList()
-        assertTrue(texts(activity.window.decorView).joinToString(" ").contains("Kilidi aç"))
+        val home = texts(activity.window.decorView).joinToString(" ")
+        assertTrue(home.contains("OMEGA · Modeller ve Ajanlar"))
+        assertTrue(home.contains("Sohbet ve ayarlar"))
+        assertFalse(home.contains("Kilidi aç"))
     }
 
     private fun parcelCopy(state: Bundle): Bundle {

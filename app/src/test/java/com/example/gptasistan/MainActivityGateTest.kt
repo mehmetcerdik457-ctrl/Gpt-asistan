@@ -32,7 +32,7 @@ class MainActivityGateTest {
         try {
             returnIntent.setBoolean(activity, true) // Nonsecret accepted-checkout recovery marker only.
             controller.pause().stop().start().resume().visible()
-            assertTrue(allText(activity.window.decorView).contains("Kilidi aç"))
+            assertPublicHome(activity)
             assertNull(billing.get(activity))
             assertNull(shadowOf(activity).nextStartedActivityForResult)
             allViews(activity.window.decorView).filterIsInstance<Button>()
@@ -43,7 +43,7 @@ class MainActivityGateTest {
             shadowOf(activity).receiveResult(credential.intent, Activity.RESULT_CANCELED, null)
             assertNull(billing.get(activity))
             assertTrue(returnIntent.getBoolean(activity))
-            assertTrue(allText(activity.window.decorView).contains("Kilidi aç"))
+            assertPublicHome(activity)
         } finally { controller.pause().stop().destroy() }
     }
 
@@ -55,7 +55,7 @@ class MainActivityGateTest {
             unlocked.setBoolean(activity, true)
             controller.newIntent(Intent(activity, MainActivity::class.java).setAction(LocalTaskReminders.OPEN_ACTION))
             assertFalse(unlocked.getBoolean(activity))
-            assertTrue(allText(activity.window.decorView).contains("Kilidi aç"))
+            assertPublicHome(activity)
             assertNull(shadowOf(activity).nextStartedActivityForResult)
         } finally { controller.pause().stop().destroy() }
     }
@@ -72,11 +72,11 @@ class MainActivityGateTest {
             val credential = shadowOf(activity).nextStartedActivityForResult
             assertNotNull(credential)
             assertEquals(4701, credential.requestCode)
-            assertTrue(allText(activity.window.decorView).contains("Kilidi aç"))
+            assertPublicHome(activity)
             assertEquals("https://gateway.example", preferences.getString("endpoint", ""))
             assertFalse(preferences.contains("otp_endpoint"))
             shadowOf(activity).receiveResult(credential.intent, Activity.RESULT_CANCELED, null)
-            assertTrue(allText(activity.window.decorView).contains("Kilidi aç"))
+            assertPublicHome(activity)
             assertEquals("https://gateway.example", preferences.getString("endpoint", ""))
         } finally { controller.pause().stop().destroy(); preferences.edit().clear().commit() }
     }
@@ -89,7 +89,7 @@ class MainActivityGateTest {
         try {
             activity.confirmVerifiedEmail("https://mail.example", "user@example.com")
             assertNull(shadowOf(activity).nextStartedActivityForResult)
-            assertTrue(allText(activity.window.decorView).contains("Kilidi aç"))
+            assertPublicHome(activity)
             val dialog = ShadowDialog.getLatestDialog()
             assertTrue(dialog.isShowing)
             assertTrue(dialog.window!!.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0)
@@ -101,8 +101,9 @@ class MainActivityGateTest {
         val controller = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().visible()
         val activity = controller.get()
         try {
-            allViews(activity.window.decorView).filterIsInstance<Button>()
-                .single { it.text.toString() == "E-posta ile doğrula" }.performClick()
+            assertPublicHome(activity)
+            // Isolate the optional email dialog lifecycle; the public home has no email form.
+            MainActivity::class.java.getDeclaredMethod("showEmailOtp").apply { isAccessible = true }.invoke(activity)
             val dialog = ShadowDialog.getLatestDialog()
             assertTrue(dialog.isShowing)
             controller.pause().stop()
@@ -110,7 +111,7 @@ class MainActivityGateTest {
             activity.confirmVerifiedEmail("https://mail.example", "user@example.com")
             assertNull(shadowOf(activity).nextStartedActivityForResult)
             controller.start().resume().visible()
-            assertTrue(allText(activity.window.decorView).contains("Kilidi aç"))
+            assertPublicHome(activity)
         } finally { controller.pause().stop().destroy() }
     }
 
@@ -121,12 +122,24 @@ class MainActivityGateTest {
         preferences.edit().clear().putString("endpoint", "https://gateway.example")
             .putString("otp_endpoint", "https://mail.example").commit()
         try {
-            allViews(activity.window.decorView).filterIsInstance<Button>()
-                .single { it.text.toString() == "E-posta ile doğrula" }.performClick()
+            assertPublicHome(activity)
+            // Isolate the optional email dialog lifecycle; the public home has no email form.
+            MainActivity::class.java.getDeclaredMethod("showEmailOtp").apply { isAccessible = true }.invoke(activity)
             val inputs = allViews(ShadowDialog.getLatestDialog().window!!.decorView).filterIsInstance<EditText>()
             assertEquals("https://mail.example", inputs.first().text.toString())
             assertEquals("https://gateway.example", preferences.getString("endpoint", ""))
         } finally { controller.pause().stop().destroy(); preferences.edit().clear().commit() }
+    }
+
+    private fun assertPublicHome(activity: MainActivity) {
+        val text = allText(activity.window.decorView)
+        assertTrue(text.contains("OMEGA · Modeller ve Ajanlar"))
+        assertTrue(text.contains("8 model · 12 ajan"))
+        assertTrue(text.contains("Sohbet ve ayarlar"))
+        assertFalse(text.contains("Kilidi aç"))
+        assertFalse(text.contains("E-posta ile doğrula"))
+        val unlocked = MainActivity::class.java.getDeclaredField("appUnlocked").apply { isAccessible = true }
+        assertFalse(unlocked.getBoolean(activity))
     }
 
     private fun allViews(view: View): List<View> = listOf(view) + if (view is ViewGroup)

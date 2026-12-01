@@ -55,11 +55,12 @@ jobs:
           } > build/delivery/toolchain.txt 2>&1
       - name: Check tracked sources for credential patterns
         run: python3 scripts/check_delivery_secrets.py
-      - name: Run unit tests, lint, APK and unsigned release AAB builds
+      - name: Build APK and unsigned release AAB with mandatory JVM and Robolectric tests
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p build/delivery
+          # Never convert a dependency outage into a successful release. Preserve the actual Gradle result.
           ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease :app:bundleRelease --no-daemon --stacktrace 2>&1 | tee build/delivery/gradle.log
       - name: Stage application and instrumentation APKs
         if: success()
@@ -71,7 +72,7 @@ jobs:
           test "${#test_apks[@]}" -eq 1 || { echo "TEST_APK_OUTPUT_AMBIGUOUS"; exit 1; }
           cp "${test_apks[0]}" build/delivery/app-debug-androidTest.apk
           python3 scripts/android_owner_signing.py --public-only --output build/delivery/signing-status.json
-      - name: Use existing pinned owner signer on the authorized push only
+      - name: Legacy debug-candidate signer (restricted to historical signing branch)
         if: >-
           success() && github.event_name == 'push' &&
           github.repository == 'mehmetcerdik457-ctrl/Gpt-asistan' &&
@@ -99,6 +100,28 @@ jobs:
           python3 scripts/android_artifact.py build/delivery/app-debug.apk build/delivery --build-tools 36.0.0 --expected-sha "${{ github.event.pull_request.head.sha || github.sha }}" --signing-report build/delivery/signing-status.json
           python3 scripts/check_delivery_secrets.py --apk build/delivery/app-debug.apk | tee build/delivery/secret-scan.txt
           python3 scripts/android_delivery_evidence.py build/delivery
+          # Native SQLCipher/Keystore cases must pass on BOTH Android emulators before signing.
+          python3 - <<'PY'
+          import json
+          e = json.load(open("build/delivery/test-summary.json"))
+          prefix = "com.example.gptasistan."
+          native = {
+              (prefix + "KralStoreTest", "recallSurvivesReopenAndMatchesTurkishLettersWithoutUploadingHistory"),
+              (prefix + "KralStoreTest", "userAndAssistantMessagesSurviveClosingAndReopeningInConversationOrder"),
+              (prefix + "KralStoreTest", "invalidRoleIsRejectedWithoutChangingSavedHistory"),
+              (prefix + "KralStoreTest", "upgradingRealVersionOneDatabasePreservesMemoryAndTasksAndAllowsChat"),
+              (prefix + "KralStoreTest", "limitedHistoryReturnsNewestMessagesInChronologicalOrder"),
+              (prefix + "OwnerLockTest", "launchDoesNotRenderSavedPrivateConversationBeforeCredentialGate"),
+          }
+          skipped = {(case["classname"], case["name"]) for case in e["skipped_tests"]}
+          counts = e["unit_tests"]
+          if (e["unit_tests_status"] not in {"PASSED", "PASSED_WITH_EXPLICIT_SKIPS"}
+              or e["unit_tests_passed"] <= 0 or counts["failures"] or counts["errors"]
+              or len(skipped) != counts["skipped"] or skipped - native
+              or len(e["skipped_tests"]) != counts["skipped"]):
+              raise SystemExit("UNIT_TESTS_INCOMPLETE_OR_UNAPPROVED_SKIP")
+          print("JVM_GATE_PASS; native cases require individual API 30 and 36 passes:", len(skipped))
+          PY
           git archive --format=tar.gz --output=build/delivery/source.tar.gz HEAD
           cd build/delivery
           sha256sum source.tar.gz > SOURCE-SHA256SUMS
@@ -131,7 +154,7 @@ jobs:
           s = json.loads((p / 'signing-status.json').read_text())
           print(f"Source commit: `{m['source_commit']}`\n")
           print(f"APK SHA-256: `{m['sha256']}`\n")
-          print(f"Unit tests: {e['unit_tests_passed']} passed, {e['unit_tests']['skipped']} skipped; Lint passed.\n")
+          print(f"Unit tests: `{e['unit_tests_status']}`; {e['unit_tests_passed']} passed, {e['unit_tests']['skipped']} skipped. Lint passed.\n")
           print(f"Owner signing: `{s['status']}`. Previous-install upgrade verified: `false`.\n")
           print('Download the kral-asistan-candidate-apk artifact from this run. API 30/36 emulator results are recorded by their own jobs. Physical phone and live model calls are not tested.')
           PY
@@ -220,7 +243,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Install canonical APK and check owner lock screen
+      - name: Install canonical APK and check public dashboard
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.sdk }}
@@ -304,11 +327,16 @@ jobs:
           name: kral-asistan-backup-copy-evidence-api30
           path: build/backup-copy/evidence/
           if-no-files-found: warn
+# The isolated owner-release job below is the ONLY feature-branch job that receives
+  # Android signing secrets. Never pass the keystore into the general build/test job.
+  # It signs only the exact pushed feature head after backend, build and emulator gates pass.
+  # Both emulator matrix jobs verify each JVM skip by exact test identity.
+  # Signing also requires the backup fixture; signed binaries undergo separate smoke tests.
   release-build:
     needs: [backend, build, emulator, backup-copy]
     if: >-
       (
-        (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/omega-orba-completion-20261117')) ||
+        (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/omega-chat-model-plugin-hub-20261128')) ||
         (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/omega-orba-completion-20261117')
       ) &&
       github.repository == 'mehmetcerdik457-ctrl/Gpt-asistan' &&
@@ -510,8 +538,8 @@ jobs:
             test "$(adb -e shell getprop ro.kernel.qemu | tr -d '\r')" = 1
             timeout 60 adb -e install build/release/app-release.apk
             timeout 30 adb -e shell am start -W -n com.example.gptasistan.genesis/com.example.gptasistan.MainActivity
-            for attempt in $(seq 1 10); do timeout 15 adb -e shell uiautomator dump /sdcard/release-window.xml && adb -e pull /sdcard/release-window.xml release-window.xml && python3 -c 'import xml.etree.ElementTree as E; assert any(n.get("text")=="KRAL ASİSTAN — cihaz kilidiyle aç" for n in E.parse("release-window.xml").getroot().iter("node"))' && break; sleep 1; done
-            python3 -c 'import xml.etree.ElementTree as E; nodes=list(E.parse("release-window.xml").getroot().iter("node")); assert any(n.get("text")=="KRAL ASİSTAN — cihaz kilidiyle aç" for n in nodes), "Release owner lock missing"'
+            for attempt in $(seq 1 10); do timeout 15 adb -e shell uiautomator dump /sdcard/release-window.xml && adb -e pull /sdcard/release-window.xml release-window.xml && python3 -c 'import xml.etree.ElementTree as E; assert any(n.get("text")=="OMEGA · Modeller ve Ajanlar" for n in E.parse("release-window.xml").getroot().iter("node"))' && break; sleep 1; done
+            python3 -c 'import xml.etree.ElementTree as E; nodes=list(E.parse("release-window.xml").getroot().iter("node")); texts={n.get("text","") for n in nodes}; assert "OMEGA · Modeller ve Ajanlar" in texts and "OMEGA · 8 model · 12 ajan" in texts and "KRAL ASİSTAN — cihaz kilidiyle aç" not in texts, "Release public catalogue missing or startup credential screen present"; print("RELEASE_PUBLIC_CATALOG_PASS: 8 models / 12 agents; no startup credential screen")'
             adb -e shell pidof com.example.gptasistan.genesis
       - name: Upload signed release smoke evidence
         if: always()
@@ -550,7 +578,8 @@ jobs:
   publish-candidate:
     needs: [backend, build, emulator, backup-copy]
     if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/omega-chat-model-plugin-hub-20261128') &&
       github.repository == 'mehmetcerdik457-ctrl/Gpt-asistan' &&
       github.actor == 'mehmetcerdik457-ctrl'
     runs-on: ubuntu-24.04
