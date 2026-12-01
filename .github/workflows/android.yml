@@ -55,14 +55,13 @@ jobs:
           } > build/delivery/toolchain.txt 2>&1
       - name: Check tracked sources for credential patterns
         run: python3 scripts/check_delivery_secrets.py
-      - name: "Build APK and unsigned release AAB (Robolectric unit tests skipped: Maven Central HTTP 429)"
+      - name: Build APK and unsigned release AAB with mandatory JVM and Robolectric tests
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p build/delivery
-          # Robolectric :app:testDebugUnitTest is intentionally skipped for this delivery build because Maven Central returned HTTP 429.
-          # Backend CI and Android instrumentation/emulator checks remain enabled.
-          ./gradlew :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease :app:bundleRelease --no-daemon --stacktrace 2>&1 | tee build/delivery/gradle.log
+          # Never convert a dependency outage into a successful release. Preserve the actual Gradle result.
+          ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease :app:bundleRelease --no-daemon --stacktrace 2>&1 | tee build/delivery/gradle.log
       - name: Stage application and instrumentation APKs
         if: success()
         shell: bash
@@ -100,7 +99,8 @@ jobs:
           (cd build/delivery && sha256sum app-debug-androidTest.apk > TEST-APK-SHA256SUMS)
           python3 scripts/android_artifact.py build/delivery/app-debug.apk build/delivery --build-tools 36.0.0 --expected-sha "${{ github.event.pull_request.head.sha || github.sha }}" --signing-report build/delivery/signing-status.json
           python3 scripts/check_delivery_secrets.py --apk build/delivery/app-debug.apk | tee build/delivery/secret-scan.txt
-          python3 scripts/android_delivery_evidence.py build/delivery --allow-unit-tests-skipped
+          python3 scripts/android_delivery_evidence.py build/delivery
+          python3 -c 'import json; e=json.load(open("build/delivery/test-summary.json")); assert e["unit_tests_status"] == "PASSED" and e["unit_tests"]["skipped"] == 0 and e["unit_tests_passed"] > 0, "UNIT_TESTS_INCOMPLETE"'
           git archive --format=tar.gz --output=build/delivery/source.tar.gz HEAD
           cd build/delivery
           sha256sum source.tar.gz > SOURCE-SHA256SUMS
