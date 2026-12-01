@@ -100,7 +100,28 @@ jobs:
           python3 scripts/android_artifact.py build/delivery/app-debug.apk build/delivery --build-tools 36.0.0 --expected-sha "${{ github.event.pull_request.head.sha || github.sha }}" --signing-report build/delivery/signing-status.json
           python3 scripts/check_delivery_secrets.py --apk build/delivery/app-debug.apk | tee build/delivery/secret-scan.txt
           python3 scripts/android_delivery_evidence.py build/delivery
-          python3 -c 'import json; e=json.load(open("build/delivery/test-summary.json")); assert e["unit_tests_status"] == "PASSED" and e["unit_tests"]["skipped"] == 0 and e["unit_tests_passed"] > 0, "UNIT_TESTS_INCOMPLETE"'
+          # Native SQLCipher/Keystore cases must pass on BOTH Android emulators before signing.
+          python3 - <<'PY'
+          import json
+          e = json.load(open("build/delivery/test-summary.json"))
+          prefix = "com.example.gptasistan."
+          native = {
+              (prefix + "KralStoreTest", "recallSurvivesReopenAndMatchesTurkishLettersWithoutUploadingHistory"),
+              (prefix + "KralStoreTest", "userAndAssistantMessagesSurviveClosingAndReopeningInConversationOrder"),
+              (prefix + "KralStoreTest", "invalidRoleIsRejectedWithoutChangingSavedHistory"),
+              (prefix + "KralStoreTest", "upgradingRealVersionOneDatabasePreservesMemoryAndTasksAndAllowsChat"),
+              (prefix + "KralStoreTest", "limitedHistoryReturnsNewestMessagesInChronologicalOrder"),
+              (prefix + "OwnerLockTest", "launchDoesNotRenderSavedPrivateConversationBeforeCredentialGate"),
+          }
+          skipped = {(case["classname"], case["name"]) for case in e["skipped_tests"]}
+          counts = e["unit_tests"]
+          if (e["unit_tests_status"] not in {"PASSED", "PASSED_WITH_EXPLICIT_SKIPS"}
+              or e["unit_tests_passed"] <= 0 or counts["failures"] or counts["errors"]
+              or len(skipped) != counts["skipped"] or skipped - native
+              or len(e["skipped_tests"]) != counts["skipped"]):
+              raise SystemExit("UNIT_TESTS_INCOMPLETE_OR_UNAPPROVED_SKIP")
+          print("JVM_GATE_PASS; native cases require individual API 30 and 36 passes:", len(skipped))
+          PY
           git archive --format=tar.gz --output=build/delivery/source.tar.gz HEAD
           cd build/delivery
           sha256sum source.tar.gz > SOURCE-SHA256SUMS
@@ -309,11 +330,10 @@ jobs:
 # The isolated owner-release job below is the ONLY feature-branch job that receives
   # Android signing secrets. Never pass the keystore into the general build/test job.
   # It signs only the exact pushed feature head after backend, build and emulator gates pass.
-# Sign the exact-source APK as soon as source/build/backend gates pass.
-  # The signed binary is then independently installed by release-smoke on API 30/36;
-  # debug-candidate emulator and backup fixtures remain parallel, not signing blockers.
+  # Both emulator matrix jobs verify each JVM skip by exact test identity.
+  # Signing also requires the backup fixture; signed binaries undergo separate smoke tests.
   release-build:
-    needs: [backend, build]
+    needs: [backend, build, emulator, backup-copy]
     if: >-
       (
         (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/omega-chat-model-plugin-hub-20261128')) ||
