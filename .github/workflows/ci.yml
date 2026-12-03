@@ -9,3 +9,5 @@ jobs:
         with:
           python-version: '3.x'
       - run: python -V
+      - name: Run offline Google Play purchase verification tests
+        run: python -m unittest -v backend.test_google_play_purchase_verification
