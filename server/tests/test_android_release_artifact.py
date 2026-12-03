@@ -107,3 +107,105 @@ class ReleaseBundleSignatureTests(unittest.TestCase):
             with patch.object(release.subprocess, "run", return_value=verified), patch.object(release, "command", return_value=certificates):
                 with self.assertRaisesRegex(ValueError, expected_error):
                     release.verify_bundle_signature(Path("fixture.aab"), "0" * 64)
+
+
+class ReleaseIdentityGateTests(unittest.TestCase):
+    """Exercise the production CLI; simulate only SDK/crypto and archive I/O."""
+    def setUp(self):
+        import json
+        import os
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        old_cwd = Path.cwd()
+        os.chdir(self.root)
+        self.addCleanup(os.chdir, old_cwd)
+        Path("config").mkdir()
+        self.sha = "a" * 40
+        self.pin = "b" * 64
+        Path("config/android-owner-signing.json").write_text(json.dumps({"certificate_sha256": self.pin}))
+        Path("config/android-release-target.json").write_text(json.dumps({
+            "schema": "kral.release-target.v1", "package": release.PACKAGE,
+            "version_code": 13, "version_name": "1.0.12"
+        }))
+        self.apk = Path("app-release.apk")
+        self.aab = Path("app-release.aab")
+        self.apk.write_bytes(b"synthetic APK fixture")
+        self.aab.write_bytes(b"synthetic AAB fixture")
+        self.report = {
+            "source_commit": self.sha, "owner_signing_verified": True,
+            "release_apk_aab_verified": True, "status": "OWNER_SIGNER_PIN_VERIFIED",
+            "expected_certificate_sha256": self.pin, "actual_certificate_sha256": self.pin
+        }
+        self.manifest = {
+            "package": release.PACKAGE, "version_code": 13, "version_name": "1.0.12",
+            "min_sdk": 26, "target_sdk": 36, "debuggable": False
+        }
+        self.signer = self.pin
+        self.actual_sha = self.sha
+
+    def run_gate(self):
+        import json
+        import sys
+        Path("signing.json").write_text(json.dumps(self.report))
+        m = self.manifest
+        badging = (f"package: name='{m['package']}' versionCode='{m['version_code']}' "
+                   f"versionName='{m['version_name']}'\nsdkVersion:'26'\ntargetSdkVersion:'36'\n")
+        if m["debuggable"]:
+            badging += "application-debuggable\n"
+        def external(*args):
+            if args[:2] == ("git", "rev-parse"):
+                return self.actual_sha
+            if args[1:3] == ("dump", "badging"):
+                return badging
+            if args[1] == "verify":
+                return "Signer #1 certificate SHA-256 digest: " + self.signer
+            raise AssertionError("unexpected external command")
+        dex = {"classes.dex": "c" * 64}
+        args = ["release", str(self.apk), str(self.aab), "output",
+                "--expected-sha", self.sha, "--signing-report", "signing.json", "--sdk", "/fixture-sdk"]
+        with patch.object(sys, "argv", args), patch.object(release, "command", side_effect=external), \
+                patch.object(release, "archive_content", side_effect=[(release.ABIS, dex, None), (release.ABIS, dex, m.copy())]), \
+                patch.object(release, "verify_bundle_signature"):
+            release.main()
+
+    def test_exact_reviewed_target_is_accepted(self):
+        self.run_gate()
+        self.assertTrue(Path("output/release-metadata.json").is_file())
+
+    def test_wrong_version_code_rejected_even_when_apk_and_aab_agree(self):
+        self.manifest["version_code"] = 12
+        with self.assertRaisesRegex(ValueError, "RELEASE_VERSION_MISMATCH"):
+            self.run_gate()
+        self.assertFalse(Path("output/release-metadata.json").exists())
+
+    def test_wrong_version_name_rejected_even_when_apk_and_aab_agree(self):
+        self.manifest["version_name"] = "1.0.11"
+        with self.assertRaisesRegex(ValueError, "RELEASE_VERSION_MISMATCH"):
+            self.run_gate()
+        self.assertFalse(Path("output/release-metadata.json").exists())
+
+    def test_wrong_package_rejected(self):
+        self.manifest["package"] = "com.example.gptasistan"
+        with self.assertRaisesRegex(ValueError, "IDENTITY_INVALID"):
+            self.run_gate()
+
+    def test_debuggable_release_rejected(self):
+        self.manifest["debuggable"] = True
+        with self.assertRaisesRegex(ValueError, "IDENTITY_INVALID"):
+            self.run_gate()
+
+    def test_wrong_source_sha_rejected(self):
+        self.actual_sha = "d" * 40
+        with self.assertRaisesRegex(ValueError, "SOURCE_SHA_MISMATCH"):
+            self.run_gate()
+
+    def test_wrong_certificate_rejected(self):
+        self.signer = "d" * 64
+        with self.assertRaisesRegex(ValueError, "SIGNER_PIN_MISMATCH"):
+            self.run_gate()
+
+    def test_unverified_signature_report_rejected(self):
+        self.report["owner_signing_verified"] = False
+        with self.assertRaisesRegex(ValueError, "SIGNING_REPORT_INVALID"):
+            self.run_gate()
