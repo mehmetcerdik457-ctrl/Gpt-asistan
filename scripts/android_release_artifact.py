@@ -204,6 +204,23 @@ def main():
                 "debuggable": "application-debuggable" in badging}
     if manifest["package"] != PACKAGE or manifest["debuggable"] or "split=" in badging.splitlines()[0]:
         raise ValueError("RELEASE_APK_IDENTITY_INVALID")
+    # The APK/AAB must match an explicitly reviewed release target, not only each other.
+    try:
+        target = json.loads(Path("config/android-release-target.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ValueError("RELEASE_TARGET_INVALID") from exc
+    if (not isinstance(target, dict)
+            or set(target) != {"schema", "package", "version_code", "version_name"}
+            or target["schema"] != "kral.release-target.v1"
+            or target["package"] != PACKAGE
+            or type(target["version_code"]) is not int or target["version_code"] <= 0
+            or not isinstance(target["version_name"], str)
+            or not re.fullmatch(r"[0-9]+(?:\.[0-9]+){1,3}", target["version_name"])):
+        raise ValueError("RELEASE_TARGET_INVALID")
+    if (manifest["package"] != target["package"]
+            or manifest["version_code"] != target["version_code"]
+            or manifest["version_name"] != target["version_name"]):
+        raise ValueError("RELEASE_VERSION_MISMATCH")
     apk_abis, apk_dex, _ = archive_content(args.apk)
     bundle_abis, bundle_dex, aab_manifest = archive_content(args.bundle, bundle=True)
     if apk_abis != ABIS or bundle_abis != ABIS:
@@ -214,6 +231,7 @@ def main():
     artifacts = [{"file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
                   "size_bytes": path.stat().st_size} for path in (args.apk, args.bundle)]
     metadata = dict(manifest, source_commit=sha, exact_source_head_verified=True,
+                    reviewed_release_target_verified=True,
                     signing_status="OWNER_SIGNER_PIN_VERIFIED", signer_certificate_sha256=expected,
                     native_abis=sorted(ABIS), standalone_apk=True, apk_aab_manifest_dex_match=True,
                     signature_verified=True, artifacts=artifacts, physical_device_tested=False,
