@@ -1,0 +1,23 @@
+{
+  "id": "ORBA-PLAY-EXPERIMENT-01",
+  "state": "DRAFT_DO_NOT_PUBLISH",
+  "locale": "tr-TR",
+  "channel": "organic_google_play",
+  "hypothesis": "İlk mağaza görselinde tek bir doğrulanmış kullanım örneği göstermek kullanıcı niyetini artırabilir.",
+  "control": "Mevcut onaylı ilk ekran görüntüsü",
+  "variant": {
+    "changes": ["İlk ekran görüntüsü"],
+    "draft_caption_tr": "Türkçe bir soruyla başlayın",
+    "asset_acceptance": "Mevcut sürümün gerçek ekranı, örnek veri, kişisel bilgi yok, doğrulanmamış özellik iddiası yok."
+  },
+  "metrics": {
+    "primary": "store_listing_ctr: listing_clicks / listing_impressions",
+    "secondary": ["first_acquisitions", "activation", "d1_retention", "d7_retention"],
+    "quality_hold_pct": {"user_perceived_crash": 0.80, "user_perceived_anr": 0.35}
+  },
+  "start_requires": ["launched_authorized_app_record", "policy_review", "verified_play_data", "human_approval"],
+  "stop_or_hold_on": ["missing_or_stale_metrics", "quality_gate_hold", "policy_warning", "unresolved_data_conflict"],
+  "promote_variant_requires": ["conclusive_play_experiment", "no_quality_regression", "human_approval"],
+  "allowed_automation": ["read", "compute", "log", "recommend"],
+  "automatic_store_mutations": false
+}
