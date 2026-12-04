@@ -18,7 +18,7 @@ from server.play_rtdn import ENDPOINT
 from server.play_rtdn_postgres import record_postgres_snapshot
 from server.tests import test_gateway as gateway_fixture
 from server.tests.test_play_acknowledgement_service import FakeGoogle, purchase
-from server.tests.test_play_rtdn import JWT, wrapped
+from server.tests.test_play_rtdn import JWT, voided_event, wrapped
 
 
 class PostgresRtdnHttpTests(unittest.TestCase):
@@ -91,6 +91,25 @@ class PostgresRtdnHttpTests(unittest.TestCase):
         self.assertEqual(self.pg.google.requests, [])
         self.assertEqual(self.http.provider.calls, [])
         self.assertEqual(self.pg.counts(), (0, 0, 0))
+
+    def test_voided_subscription_fetches_current_state_and_commits_once(self):
+        self.pg.bind()
+        self.pg.google = FakeGoogle(purchase(
+            owner="alice", state="SUBSCRIPTION_STATE_EXPIRED",
+            ack="ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED"))
+        raw = wrapped(msgid="http-voided-1", data=voided_event())
+        self.assertEqual(self.post(raw), (200, {
+            "contract": CONTRACT, "rtdn": "AUDITED", "entitlement_changed": False,
+        }))
+        self.http.gateway.rtdn_processor = self.pg.make_processor()
+        self.assertEqual(self.post(raw), (200, {
+            "contract": CONTRACT, "rtdn": "DUPLICATE", "entitlement_changed": False,
+        }))
+        self.assertEqual(self.pg.counts(), (1, 1, 1))
+        self.assertEqual(self.pg.rows("play_verified_snapshots")[0][3],
+                         "SUBSCRIPTION_STATE_EXPIRED")
+        self.assertEqual([method for method, _ in self.pg.google.requests], ["GET"])
+        self.assertNotIn("GPA.0000-0000-0000-00000..1", str(self.pg.rows("play_rtdn_audit")))
 
     def test_audit_insert_failure_returns_503_rolls_back_snapshot_and_allows_retry(self):
         self.pg.bind()

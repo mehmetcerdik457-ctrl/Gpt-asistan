@@ -48,6 +48,19 @@ def wrapped(*, msgid="message-001", data=None, subscription=SUB):
     }).encode("utf-8")
 
 
+def voided_event(**overrides):
+    data = event()
+    del data["subscriptionNotification"]
+    data["voidedPurchaseNotification"] = {
+        "purchaseToken": "token-one",
+        "orderId": "GPA.0000-0000-0000-00000..1",
+        "productType": 1,
+        "refundType": 1,
+        **overrides,
+    }
+    return data
+
+
 def claims(**overrides):
     value = {
         "iss": "https://accounts.google.com",
@@ -241,6 +254,42 @@ class RtdnUnitTests(unittest.TestCase):
         with sqlite3.connect(self.dbpath) as db:
             self.assertEqual(db.execute(
                 "SELECT COUNT(*) FROM play_token_owners").fetchone()[0], 1)
+
+    def test_plan_transition_event_rechecks_provider(self):
+        self.bind()
+        self.assertTrue(self.run_event(wrapped(data=event(kind=21))))
+        self.assertEqual(self.rows(), [("RECHECKED_BOUND", hashlib.sha256(b"token-one").hexdigest())])
+        self.assertEqual([method for method, _ in self.google.requests], ["GET"])
+
+    def test_voided_subscription_validated_before_recheck(self):
+        for key, value in (
+            ("productType", True), ("productType", 2), ("refundType", True),
+            ("refundType", 2), ("orderId", ""), ("orderId", "bad order"),
+            ("orderId", "x" * 257), ("purchaseToken", "bad/token"),
+        ):
+            with self.subTest(key=key, value=value), self.assertRaises(RtdnDenied):
+                self.run_event(wrapped(data=voided_event(**{key: value})))
+        mixed = voided_event()
+        mixed["testNotification"] = {"version": "1.0"}
+        with self.assertRaises(RtdnDenied):
+            self.run_event(wrapped(data=mixed))
+        self.assertEqual(self.oauth_calls, 0)
+        self.assertEqual(self.rows(), [])
+
+    def test_voided_subscription_provider_failure_retries_the_same_delivery(self):
+        self.bind()
+        raw = wrapped(data=voided_event())
+        self.google = FakeGoogle(urllib.error.URLError("offline"))
+        with self.assertRaises(RtdnRetry):
+            self.run_event(raw)
+        self.assertEqual(self.rows(), [])
+        self.google = FakeGoogle(fake_provider(state="SUBSCRIPTION_STATE_EXPIRED"))
+        self.assertTrue(self.run_event(raw))
+        self.assertFalse(self.run_event(raw))
+        self.assertEqual(self.rows()[0][0], "RECHECKED_BOUND")
+        self.assertEqual([method for method, _ in self.google.requests], ["GET"])
+        with self.assertRaises(RtdnDenied):
+            self.run_event(wrapped(data=voided_event(orderId="GPA.changed")))
 
     def test_missing_migration_fails_retry_not_grant(self):
         self.processor.db_factory = lambda: sqlite3.connect(":memory:")

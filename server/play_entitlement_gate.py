@@ -11,6 +11,8 @@ from server.play_subscription_lifecycle import access_phase
 
 PACKAGE = "com.example.gptasistan.genesis"
 PRODUCT_RE = re.compile(r"^[A-Za-z0-9_.]{1,100}$")
+# Keep the signed catalog within Android PlayAccountConfiguration's limit.
+MAX_PLAY_PRODUCTS = 32
 
 
 @dataclass(frozen=True)

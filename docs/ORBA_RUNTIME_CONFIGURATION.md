@@ -19,7 +19,7 @@ bileşen oluşturmaz.
 | `ORBA_PLAY_DATABASE_DSN` | Açık PostgreSQL host, kullanıcı ve veritabanı; loopback dışı adreslerde sunucu kimliğini doğrulayan açık `sslmode=verify-full` zorunludur. `require` ve `verify-ca` yeterli değildir. |
 | `ORBA_PLAY_DATABASE_SCHEMA` | İsteğe bağlı; varsayılan `orba`. Küçük harf/rakam/alt çizgi; ilk karakter harf, en çok 63 karakter. Sistem şemaları reddedilir. |
 | `ORBA_PLAY_PUBLISHER_SERVICE_ACCOUNT` | ADC'nin temsil etmesi gereken tam Google servis hesabı e-posta adresi. |
-| `ORBA_PLAY_PRODUCTS` | Virgülle ayrılmış benzersiz ürün kimlikleri; boşluk, boş öğe veya yinelenen kimlik kabul edilmez. |
+| `ORBA_PLAY_PRODUCTS` | Virgülle ayrılmış 1–32 benzersiz ürün kimliği. Boşluk, boş öğe veya yinelenen kimlik reddedilir. Üst sınır Android kataloğuyla aynıdır. |
 | `ORBA_PLAY_PACKAGE` | `server.play_entitlement_gate.PACKAGE` ile birebir aynı Android paket kimliği. |
 | `ORBA_PLAY_SERVER_SECRET_B64` | En az 32, en çok 4096 baytlık sunucu sırrının kanonik URL-safe Base64 kodlaması. Sır dağıtım sırasında gizli yapılandırma üzerinden sağlanır. |
 
@@ -71,6 +71,14 @@ alın. Bu denetim tek başına gerçek kişi sahipliğini kanıtlamaz.
 Yalnız RTDN etkinse P-256 sahibi anahtarları gerekmez. Bildirimler Google
 OIDC ile doğrulanır; abonelik durumu ayrıca Play API üzerinden tekrar
 okunur. Snapshot veya HTTP 200 yanıtı tek başına ücretli erişim vermez.
+
+Google'ın plan geçişi bildirimi (`SUBSCRIPTION_PLAN_TRANSITION_UPDATED`, 21) ve
+tam iade edilmiş abonelik bildirimi (`voidedPurchaseNotification`, `productType=1`,
+`refundType=1`) aynı güncel `subscriptionsv2.get` denetiminden geçer. Sağlayıcı
+ve veritabanı hatalarında Pub/Sub yeniden denemesi istenir. Denetim kaydı bildirim
+gövdesinin ve satın alma belirtecinin SHA-256 özetlerini tutar. Tek seferlik
+ürün ve bekleyen iade inceleme bildirimleri bu abonelik hattının kapsamı dışındadır.
+[Google Play RTDN referansı](https://developer.android.com/google/play/billing/rtdn-reference).
 
 ## ADC ve doğrulama sınırı
 
