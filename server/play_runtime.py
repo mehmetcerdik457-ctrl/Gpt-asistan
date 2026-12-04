@@ -16,7 +16,7 @@ from pathlib import Path
 import re
 from urllib.parse import urlsplit
 
-from server.play_entitlement_gate import PACKAGE, PRODUCT_RE
+from server.play_entitlement_gate import MAX_PLAY_PRODUCTS, PACKAGE, PRODUCT_RE
 from server.play_google_oauth import PlayPublisherOAuth, SERVICE_ACCOUNT_PATTERN
 
 _FLAGS = ("ORBA_PLAY_BOUNDARY_ENABLED", "ORBA_PLAY_RTDN_ENABLED", "ORBA_PLAY_OAUTH_ENABLED")
@@ -215,7 +215,8 @@ def build_play_runtime(environ=None, *, connect_factory=None, oauth_factory=None
     if env["ORBA_PLAY_PACKAGE"] != PACKAGE:
         _invalid("ORBA_PLAY_PACKAGE")
     products = env["ORBA_PLAY_PRODUCTS"].split(",")
-    if (not all(PRODUCT_RE.fullmatch(product) for product in products) or
+    if (not 1 <= len(products) <= MAX_PLAY_PRODUCTS or
+            not all(PRODUCT_RE.fullmatch(product) for product in products) or
             len(products) != len(set(products))):
         _invalid("ORBA_PLAY_PRODUCTS")
     schema = env.get("ORBA_PLAY_DATABASE_SCHEMA", "orba")

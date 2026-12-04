@@ -25,7 +25,9 @@ ENDPOINT = "/api/v1/play/rtdn"
 MAX_BODY = 16384
 MAX_JSON_DEPTH = 32
 ISSUERS = frozenset(("accounts.google.com", "https://accounts.google.com"))
-SUBSCRIPTION_TYPES = frozenset((*range(1, 14), 17, 18, 19, 20, 22))
+SUBSCRIPTION_TYPES = frozenset((*range(1, 14), *range(17, 23)))
+_VOIDED_SUBSCRIPTION = 1
+_FULL_REFUND = 1
 
 
 def _unique_json_object(pairs):
@@ -206,12 +208,25 @@ class PlayRtdnProcessor:
                     "subscriptionNotification" in event):
                     raise ValueError()
                 return message_id, data, None, True
-            n = event["subscriptionNotification"]
-            if (not isinstance(n, dict) or n.get("version") != "1.0" or
-                type(n.get("notificationType")) is not int or
-                n["notificationType"] not in SUBSCRIPTION_TYPES):
-                raise ValueError()
-            token = n["purchaseToken"]
+            if kinds[0] == "voidedPurchaseNotification":
+                notification = event[kinds[0]]
+                # This route only manages subscriptions. Quantity-based partial
+                # refunds apply to multi-quantity one-time product purchases.
+                if (not isinstance(notification, dict) or
+                        type(notification.get("productType")) is not int or
+                        notification["productType"] != _VOIDED_SUBSCRIPTION or
+                        type(notification.get("refundType")) is not int or
+                        notification["refundType"] != _FULL_REFUND or
+                        not isinstance(notification.get("orderId"), str) or
+                        not re.fullmatch(r"[!-~]{1,256}", notification["orderId"])):
+                    raise ValueError()
+            else:
+                notification = event["subscriptionNotification"]
+                if (not isinstance(notification, dict) or notification.get("version") != "1.0" or
+                        type(notification.get("notificationType")) is not int or
+                        notification["notificationType"] not in SUBSCRIPTION_TYPES):
+                    raise ValueError()
+            token = notification["purchaseToken"]
             if not isinstance(token, str) or len(token) > 4096 or not TOKEN_RE.fullmatch(token):
                 raise ValueError()
             return message_id, data, token, False

@@ -67,6 +67,15 @@ class PlayBoundaryHttpTests(unittest.TestCase):
         denied, payload = self.post("play/account", {"products": ["other_product"]})
         self.assertEqual((denied, payload["error"]), (400, "PLAY_FIELDS_DENIED"))
 
+    def test_direct_construction_rejects_catalog_android_cannot_consume(self):
+        with self.assertRaisesRegex(ValueError, "ORBA_ALLOWLIST_NOT_PROVISIONED"):
+            PlayGatewayBoundary(
+                server_secret=SECRET,
+                allowed_products={f"item_{i}" for i in range(33)},
+                oauth_supplier=lambda: self.fail("credentials should stay lazy"),
+                db_factory=lambda: self.fail("database should stay lazy"),
+            )
+
     def test_account_id_cannot_accept_client_owner_id(self):
         status, data = self.post("play/account", {"owner_id": "other"})
         self.assertEqual((status, data["error"]), (400, "PLAY_FIELDS_DENIED"))

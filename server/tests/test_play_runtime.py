@@ -125,6 +125,21 @@ class PlayRuntimeTests(unittest.TestCase):
                 del env[name]
                 self.rejected(env, name)
 
+    def test_catalog_larger_than_android_limit_fails_before_oauth_or_database(self):
+        env = self.config(boundary=True)
+        env["ORBA_PLAY_PRODUCTS"] = ",".join(f"item_{i}" for i in range(33))
+        self.rejected(env, "ORBA_PLAY_PRODUCTS")
+
+    def test_full_size_catalog_builds_without_connecting(self):
+        env = self.config(boundary=True)
+        products = [f"item_{i:02}" for i in range(32)]
+        env["ORBA_PLAY_PRODUCTS"] = ",".join(reversed(products))
+        result = self.build(env)
+        self.assertEqual(result.play_boundary.account_configuration(
+            authenticated_owner_id="alice")["products"], products)
+        self.connector.assert_not_called()
+        self.oauth.assert_not_called()
+
     def test_rtdn_only_builds_without_owner_keys_or_database_connection(self):
         result = self.build(self.config())
         self.assertIsNone(result.play_boundary)

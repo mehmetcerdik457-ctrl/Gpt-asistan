@@ -12,7 +12,7 @@ import time
 
 from server.play_account_id import obfuscated_play_account_id
 from server.play_acknowledgement_service import acknowledge_then_verify_subscription
-from server.play_entitlement_gate import PRODUCT_RE, token_digest, entitlement_allowed
+from server.play_entitlement_gate import MAX_PLAY_PRODUCTS, PRODUCT_RE, token_digest, entitlement_allowed
 from server.play_purchase_store import SQLitePlayStore
 
 
@@ -27,7 +27,7 @@ class PlayGatewayBoundary:
         if not isinstance(server_secret, bytes) or len(server_secret) < 32:
             raise ValueError("ORBA_SERVER_SECRET_NOT_PROVISIONED")
         if (not isinstance(allowed_products, (set, frozenset))
-                or not allowed_products or
+                or not 1 <= len(allowed_products) <= MAX_PLAY_PRODUCTS or
                 any(not isinstance(x, str) or not PRODUCT_RE.fullmatch(x)
                     for x in allowed_products)):
             raise ValueError("ORBA_ALLOWLIST_NOT_PROVISIONED")
