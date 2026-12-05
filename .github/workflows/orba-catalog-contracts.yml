@@ -1,0 +1,30 @@
+name: ORBA read-only subscription catalog contracts
+on:
+  pull_request:
+    paths:
+      - 'server/play_catalog_probe.py'
+      - 'server/tests/test_play_catalog_probe.py'
+      - '.github/workflows/orba-catalog-contracts.yml'
+permissions:
+  contents: read
+jobs:
+  catalog-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Offline catalogue contract tests
+        run: python -m unittest discover -s server/tests -p test_play_catalog_probe.py -v
+      - name: Verify default fail-closed behavior
+        run: |
+          set +e
+          python -m server.play_catalog_probe > catalog-offline.json
+          result=$?
+          set -e
+          test "$result" = 2
+          python -c 'import json; x=json.load(open("catalog-offline.json")); assert x["code"]=="LIVE_OPT_IN_REQUIRED" and x["production_accepted"] is False and x["payments_changed"] is False'
