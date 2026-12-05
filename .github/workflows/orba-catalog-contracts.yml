@@ -1,0 +1,56 @@
+name: ORBA read-only subscription catalog contracts
+on:
+  pull_request:
+    paths:
+      - 'server/play_catalog_probe.py'
+      - 'server/tests/test_play_catalog_probe.py'
+      - '.github/workflows/orba-catalog-contracts.yml'
+permissions:
+  contents: read
+jobs:
+  catalog-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.12'
+      - name: Offline catalogue contract tests
+        run: python -m unittest discover -s server/tests -p test_play_catalog_probe.py -v
+      - name: Verify default fail-closed behavior
+        run: |
+          set +e
+          python -m server.play_catalog_probe > catalog-offline.json
+          result=$?
+          set -e
+          test "$result" = 2
+          python -c 'import json; x=json.load(open("catalog-offline.json")); assert x["code"]=="LIVE_OPT_IN_REQUIRED" and x["production_accepted"] is False and x["payments_changed"] is False'
+      - name: Checkout exact existing signed release source (no build)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 572ce2ef4cc5a48f9bd6e425674b0f6fbcd9fdc7
+          path: release-source
+          persist-credentials: false
+      - name: Archive existing release source and Git blob manifest
+        run: |
+          set -eu
+          mkdir -p source-evidence
+          test "$(git -C release-source rev-parse HEAD)" = 572ce2ef4cc5a48f9bd6e425674b0f6fbcd9fdc7
+          test "$(git -C release-source rev-parse 'HEAD^{tree}')" = 489ea629f527ce522b9375a0639ad661e0cd6a17
+          git -C release-source archive --format=tar.gz --prefix=kral-source/ HEAD > source-evidence/kral-release-source.tar.gz
+          git -C release-source ls-tree -r -z HEAD > source-evidence/source-tree.nul
+          git -C release-source rev-parse HEAD > source-evidence/source-commit.txt
+          git -C release-source rev-parse 'HEAD^{tree}' > source-evidence/source-tree-sha.txt
+          cd source-evidence
+          sha256sum kral-release-source.tar.gz source-tree.nul source-commit.txt source-tree-sha.txt > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+      - name: Upload immutable release source archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: kral-exact-signed-release-source-572ce2e
+          path: source-evidence/
+          if-no-files-found: error
+          retention-days: 14
