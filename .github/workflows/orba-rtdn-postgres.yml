@@ -65,12 +65,34 @@ jobs:
       - name: Run real PostgreSQL integration tests (no skips)
         env:
           OMEGA_ORBA_TEST_PG_DSN: postgresql://orba_test:disposable-ci-test-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/orba_test
-        run: >-
-          python -m unittest -v server.integration_tests.test_play_rtdn_postgres
-          server.integration_tests.test_play_rtdn_postgres_http
-          server.integration_tests.test_play_purchase_postgres
-          server.integration_tests.test_play_preflight_postgres
+        run: |
+          set -o pipefail
+          mkdir -p orba-test-evidence
+          python -m unittest -v server.integration_tests.test_play_rtdn_postgres \
+            server.integration_tests.test_play_rtdn_postgres_http \
+            server.integration_tests.test_play_purchase_postgres \
+            server.integration_tests.test_play_preflight_postgres 2>&1 | tee orba-test-evidence/postgres-tests.log
+          grep -qx OK orba-test-evidence/postgres-tests.log
+          ! grep -E '(^|[[:space:]])skipped([[:space:]]|=)' orba-test-evidence/postgres-tests.log
       - name: Build the opt-in gateway image
         run: docker build -f server/Dockerfile -t orba-runtime-ci .
       - name: Smoke test actual container with disabled and incomplete configuration
-        run: python scripts/test_orba_runtime_container.py --image orba-runtime-ci
+        run: |
+          set -o pipefail
+          mkdir -p orba-test-evidence
+          python scripts/test_orba_runtime_container.py --image orba-runtime-ci | tee orba-test-evidence/container-smoke.json
+      - name: Bind evidence to source and upload, including failure
+        if: always()
+        run: |
+          mkdir -p orba-test-evidence
+          git rev-parse HEAD > orba-test-evidence/source_commit.txt
+          cd orba-test-evidence
+          find . -maxdepth 1 -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: orba-postgres-and-container-evidence
+          path: orba-test-evidence/
+          if-no-files-found: error
+          retention-days: 14
