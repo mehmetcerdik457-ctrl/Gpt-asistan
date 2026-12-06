@@ -24,7 +24,7 @@ from pathlib import Path
 from . import owner_auth_v1 as auth
 from .play_gateway_boundary import PlayBoundaryError
 from .play_rtdn import ENDPOINT as RTDN_PATH, RtdnDenied, RtdnRetry
-from . import email_otp, kral_memory, idempotency, owner_workers, task_runtime
+from . import email_otp, kral_memory, idempotency, owner_workers, task_runtime, openai_config
 
 CONTRACT = "OMEGA-OWNER-API-V1"
 PREFIX = "/api/v1/owner/"
@@ -63,13 +63,13 @@ class OpenAIProvider:
     name = "openai"
 
     def configured(self):
-        return bool(os.getenv("OPENAI_API_KEY", "").strip())
+        return bool(openai_config.api_key())
 
     def candidates(self):
         models = [m.strip() for m in os.getenv("OPENAI_ALLOWED_MODELS", "").split(",") if m.strip()]
-        if len(models) > 4 or any(not MODEL_ID.fullmatch(m) for m in models):
+        if len(models) > 4 or any(not MODEL_ID.fullmatch(m) or openai_config.contains_credential(m) for m in models):
             raise Denied("MODEL_CONFIGURATION_INVALID", 503)
-        preferred = os.getenv("OPENAI_MODEL_PREFERRED", "").strip()
+        preferred = os.getenv("OPENAI_MODEL_PREFERRED", "").strip() or os.getenv("OPENAI_MODEL", "").strip()
         ordered = list(dict.fromkeys(models))
         if preferred and preferred in ordered:
             ordered.remove(preferred)
@@ -117,9 +117,13 @@ class OpenAIProvider:
 
     def reply_with_metadata(self, model, message, *, probe=False,
                             request_metadata=None, client_request_id=None):
-        key = os.getenv("OPENAI_API_KEY", "").strip()
+        key = openai_config.api_key()
         if not key:
             raise Denied("PROVIDER_NOT_CONFIGURED", 503)
+        try:
+            project_headers = openai_config.project_headers()
+        except openai_config.ProjectConfigurationError:
+            raise Denied("OPENAI_PROJECT_CONFIGURATION_INVALID", 503) from None
         payload = {"model": model, "input": message,
                    "max_output_tokens": 64 if probe else 1024, "store": False}
         if request_metadata is not None:
@@ -132,6 +136,7 @@ class OpenAIProvider:
         headers = {
             "Authorization": "Bearer " + key, "Content-Type": "application/json",
             "User-Agent": "kral-owner-gateway/1.0"}
+        headers.update(project_headers)
         if client_request_id is not None:
             if (not isinstance(client_request_id, str) or not client_request_id.isascii()
                     or not 1 <= len(client_request_id) <= 512):
@@ -160,12 +165,12 @@ class OpenAIProvider:
                              provider_http_status=200, provider_request_id=request_id)
             returned_model = data.get("model")
             if (not isinstance(returned_model, str) or not MODEL_ID.fullmatch(returned_model)
-                    or key in returned_model):
+                    or openai_config.contains_credential(returned_model)):
                 raise Denied("PROVIDER_MODEL_MISSING", 502,
                              provider_http_status=200, provider_request_id=request_id)
             response_id = data.get("id")
             if (not isinstance(response_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", response_id)
-                    or key in response_id):
+                    or openai_config.contains_credential(response_id)):
                 raise Denied("PROVIDER_RESPONSE_ID_INVALID", 502,
                              provider_http_status=200, provider_request_id=request_id)
             chunks = [part["text"] for item in data.get("output", []) if isinstance(item, dict)
@@ -173,7 +178,7 @@ class OpenAIProvider:
                       if isinstance(part, dict) and part.get("type") == "output_text"
                       and isinstance(part.get("text"), str)]
             text = "\n".join(chunks).strip()
-            if not text or len(text) > 16000 or key in text:
+            if not text or len(text) > 16000 or openai_config.contains_credential(text):
                 raise Denied("PROVIDER_TEXT_INVALID", 502,
                              provider_http_status=200, provider_request_id=request_id)
             elapsed = max(0, round((time.monotonic() - started) * 1000))
