@@ -60,3 +60,34 @@ class CatalogTests(unittest.TestCase):
             raise AssertionError('network not allowed')
         result=probe('bad\nheader',opener=never)
         self.assertEqual(result['code'],'INVALID_SERVER_CREDENTIAL')
+
+    def test_catalogue_read_does_not_mean_configured_products_ready(self):
+        result=probe('test-only', opener=lambda *a,**kw: response({'subscriptions': []}), expected_products=['fixture'])
+        self.assertEqual(result['catalogue_readiness'], 'MISSING_CONFIGURED_PRODUCTS')
+        self.assertFalse(result['catalogue_ready'])
+
+    def test_existing_product_without_sellable_plan_is_not_ready(self):
+        def open_request(req, timeout):
+            if '/offers' in req.full_url:
+                return response({})
+            return response({'subscriptions':[{'packageName':PACKAGE,'productId':'fixture','basePlans':[{'basePlanId':'monthly','state':'DRAFT','regionalConfigs':[]}]}]})
+        result=probe('test-only', opener=open_request, expected_products=['fixture'])
+        self.assertEqual(result['catalogue_readiness'], 'NO_ACTIVE_PRICED_PLAN')
+        self.assertEqual(result['unavailable_configured_products'], ['fixture'])
+        self.assertFalse(result['catalogue_ready'])
+
+    def test_no_configured_products_is_not_ready(self):
+        result=probe('test-only', opener=lambda *a,**kw: response({}))
+        self.assertEqual(result['catalogue_readiness'], 'PRODUCTS_NOT_CONFIGURED')
+        self.assertFalse(result['catalogue_ready'])
+
+    def test_ready_only_for_active_plan_with_regional_price(self):
+        def open_request(req, timeout):
+            if '/offers' in req.full_url:
+                return response({})
+            return response({'subscriptions':[{'packageName':PACKAGE,'productId':'fixture','basePlans':[{'basePlanId':'monthly','state':'ACTIVE','autoRenewingBasePlanType':{'billingPeriodDuration':'P1M'},'regionalConfigs':[{'regionCode':'TR','newSubscriberAvailability':True,'price':{'currencyCode':'TRY','units':'100','nanos':0}}]}]}]})
+        result=probe('test-only', opener=open_request, expected_products=['fixture'])
+        self.assertEqual(result['catalogue_readiness'], 'CONFIGURED_PRODUCTS_HAVE_ACTIVE_PRICED_PLAN')
+        self.assertTrue(result['catalogue_ready'])
+        self.assertFalse(result['production_accepted'])
+        self.assertFalse(result['live_purchase_verified'])

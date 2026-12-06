@@ -75,6 +75,8 @@ def region(row):
 def base_report():
     return {"package": PACKAGE, "status": "BLOCKED", "code": "NOT_CHECKED",
             "http_status": None, "products": [], "missing_configured_products": [],
+            "catalogue_ready": False, "catalogue_readiness": "NOT_CHECKED",
+            "unavailable_configured_products": [],
             "production_accepted": False, "console_role_verified": False,
             "payments_changed": False, "live_purchase_verified": False}
 
@@ -160,8 +162,22 @@ def probe(access_token, *, opener=None, expected_products=()):
                 plans.append({"base_plan_id": bid, "state": state(plan), "billing_period": duration,
                               "regions": [region(r) for r in objects(plan.get("regionalConfigs", []))], "offers": offers})
             products.append({"product_id": pid, "plans": plans})
+        missing = sorted(expected - seen_products)
+        active_priced = {p["product_id"] for p in products if any(
+            plan["state"] == "ACTIVE" and any(
+                r["new_subscribers"] and r["price"] is not None for r in plan["regions"]
+            ) for plan in p["plans"]
+        )}
+        unavailable = sorted((expected & seen_products) - active_priced)
+        readiness = ("PRODUCTS_NOT_CONFIGURED" if not expected else
+                     "MISSING_CONFIGURED_PRODUCTS" if missing else
+                     "NO_ACTIVE_PRICED_PLAN" if unavailable else
+                     "CONFIGURED_PRODUCTS_HAVE_ACTIVE_PRICED_PLAN")
         result.update(status="CATALOG_READ" if products else "CATALOG_EMPTY", code="OK",
-                      products=products, missing_configured_products=sorted(expected - seen_products))
+                      products=products, missing_configured_products=missing,
+                      unavailable_configured_products=unavailable,
+                      catalogue_readiness=readiness,
+                      catalogue_ready=bool(expected) and not missing and not unavailable)
     except Denied as exc:
         result.update(code=exc.code, http_status=exc.status)
     except (ValueError, TypeError, UnicodeError, RecursionError):
