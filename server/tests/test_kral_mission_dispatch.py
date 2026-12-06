@@ -58,7 +58,7 @@ class DispatchTests(unittest.TestCase):
 
     def test_secrets_and_hostile_descriptions_rejected(self):
         for secret in ["ghp_" + "a"*30, "github_pat_" + "X"*30,
-                       "sk-" + "a"*32, "https://user:passwd@example.com", "-----BEGIN PRIVATE KEY-----"]:
+                       "sk-" + "a"*32, "https://user:passwd@example.com", "-" * 5 + "BEGIN " + "PRIVATE KEY" + "-" * 5]:
             manifest = fixture()
             manifest["tasks"][0]["description"] += " " + secret
             with self.subTest(secret=secret[:6]), self.assertRaises(mc.MissionRejected):
