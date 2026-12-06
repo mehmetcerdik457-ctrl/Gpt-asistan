@@ -210,6 +210,17 @@ def _check_database(store):
                         ).fetchone()[0]
                         if granted is not True:
                             return "DATABASE_PERMISSIONS_MISSING"
+                    # Reject destructive/excess ACLs as well as the ability to
+                    # delegate required permissions. Read-only metadata checks
+                    # must not label an overprivileged runtime role as ready.
+                    excess = set(("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER")) - set(permissions)
+                    for permission in sorted(excess) + [p + " WITH GRANT OPTION" for p in permissions]:
+                        granted = connection.execute(
+                            "SELECT pg_catalog.has_table_privilege(current_user,%s,%s)",
+                            (identifiers[table], permission),
+                        ).fetchone()[0]
+                        if granted is not False:
+                            return "DATABASE_ROLE_TOO_PRIVILEGED"
         return None
     except Exception:
         return "DATABASE_CHECK_UNAVAILABLE"

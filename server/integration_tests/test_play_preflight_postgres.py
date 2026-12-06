@@ -205,5 +205,35 @@ class PostgresPreflightTests(unittest.TestCase):
         self.assert_failure("DATABASE_SESSION_NOT_IDLE")
 
 
+    def test_excess_table_permissions_are_rejected_without_writing(self):
+        for table, privilege in (("play_token_owners", "DELETE"),
+                                 ("play_verified_snapshots", "TRUNCATE"),
+                                 ("play_rtdn_audit", "UPDATE"),
+                                 ("play_rtdn_audit", "TRIGGER")):
+            with self.subTest(table=table, privilege=privilege):
+                target = sql.Identifier(self.pg.schema, table)
+                role = sql.Identifier(self.role)
+                with self.pg.connect() as connection:
+                    connection.execute(sql.SQL("GRANT " + privilege + " ON TABLE {} TO {}").format(target, role))
+                try:
+                    self.assert_failure("DATABASE_ROLE_TOO_PRIVILEGED")
+                    self.assertEqual(self.pg.counts(), (0, 0, 0))
+                finally:
+                    with self.pg.connect() as connection:
+                        connection.execute(sql.SQL("REVOKE " + privilege + " ON TABLE {} FROM {}").format(target, role))
+        self.assertTrue(self.check()["ok"])
+
+    def test_required_permission_with_grant_option_is_rejected(self):
+        target = sql.Identifier(self.pg.schema, "play_rtdn_audit")
+        role = sql.Identifier(self.role)
+        with self.pg.connect() as connection:
+            connection.execute(sql.SQL("GRANT SELECT ON TABLE {} TO {} WITH GRANT OPTION").format(target, role))
+        self.assert_failure("DATABASE_ROLE_TOO_PRIVILEGED")
+        self.assertEqual(self.pg.counts(), (0, 0, 0))
+        with self.pg.connect() as connection:
+            connection.execute(sql.SQL("REVOKE GRANT OPTION FOR SELECT ON TABLE {} FROM {}").format(target, role))
+        self.assertTrue(self.check()["ok"])
+
+
 if __name__ == "__main__":
     unittest.main()
