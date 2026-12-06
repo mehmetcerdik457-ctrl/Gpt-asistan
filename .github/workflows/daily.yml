@@ -103,8 +103,22 @@ jobs:
           create_credentials_file: true
       - name: Read Vitals and record gate
         shell: bash
+        env:
+          ORBA_AUTH_OUTCOME: ${{ steps.auth.outcome }}
         run: |
           mkdir -p "$RUNNER_TEMP/orba-live" "$RUNNER_TEMP/orba-private-input"
+          blocker=
+          if [ -z "$ORBA_PLAY_WIF_PROVIDER" ] || [ -z "$ORBA_PLAY_REPORTING_SA" ]; then
+            blocker=workflow_wif_configuration_missing
+          elif [ "$ORBA_AUTH_OUTCOME" != success ]; then
+            blocker=workflow_wif_authentication_failed
+          fi
+          if [ -n "$blocker" ]; then
+            printf '{"decision":"HOLD","vitals_source":"google","reasons":["%s"],"writes_to_google_play":false,"play_query_attempted":false}\n' "$blocker" > "$RUNNER_TEMP/orba-live/report.json"
+            printf 'exit_code=2\n' > "$RUNNER_TEMP/orba-live/result.txt"
+            printf 'ORBA Play: **HOLD** (%s). No Play request attempted.\n' "$blocker" >> "$GITHUB_STEP_SUMMARY"
+            exit 2
+          fi
           input="${ORBA_PLAY_CSV_DIR:-$RUNNER_TEMP/orba-private-input}"
           rc=0
           unit_args=()
