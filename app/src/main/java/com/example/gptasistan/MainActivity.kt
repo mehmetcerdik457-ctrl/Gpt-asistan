@@ -388,7 +388,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         selectedModelLabel = TextView(this).apply { text = "Seçili Model: " + OmegaModelCatalog.byId(prefs.getString("omega_provider", "openai"))?.title.orEmpty(); textSize = 13f; setPadding(8, 8, 8, 8) }
         root.addView(selectedModelLabel)
         refreshModelSummary()
-        root.addView(Button(this).apply { text = "Ayarlar · API Anahtarı"; setOnClickListener { showOmegaApiKeyDialog() } })
+        root.addView(Button(this).apply { text = "Ayarlar · Yerel model"; setOnClickListener { showOmegaApiKeyDialog() } })
         root.addView(Button(this).apply { text = "E-posta ayarları"; setOnClickListener { showEmailOtp() } })
         root.addView(Button(this).apply {
             text = getString(R.string.action_server_registration)
@@ -498,72 +498,46 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun showOmegaApiKeyDialog() {
         if (!appUnlocked || !uiReady || storageBlocked) return
-        val providers = OmegaModelCatalog.providers
-        AlertDialog.Builder(this).setTitle("API anahtarı / yerel model")
-            .setItems(providers.map { it.title + if (it.requiresSecret) " · API anahtarı" else " · yerel uç nokta" }.toTypedArray()) { _, index ->
-                showOmegaProviderSetup(providers[index])
+        val providers = OmegaModelCatalog.providers.filter {
+            it.kind == OmegaProviderKind.LOCAL_OPENAI_COMPATIBLE
+        }
+        AlertDialog.Builder(this).setTitle("Yerel model seç")
+            .setItems(providers.map { it.title }.toTypedArray()) { _, index ->
+                if (appUnlocked && foreground && uiReady && !storageBlocked) showLocalOmegaSetup(providers[index])
             }.setNegativeButton("Kapat", null).showProtected()
     }
 
-    private fun showOmegaProviderSetup(provider: OmegaModelProvider) {
-        val keyInput = EditText(this).apply {
-            hint = if (provider.requiresSecret) "Sağlayıcı API anahtarı" else "Opsiyonel yerel sunucu token'ı"
+    private fun showLocalOmegaSetup(provider: OmegaModelProvider) {
+        val endpoint = EditText(this).apply {
+            hint = "http://127.0.0.1:11434/v1/chat/completions"
+            setText(prefs.getString("omega_endpoint_${provider.id}", ""))
             isSingleLine = true
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
-        val endpointInput = EditText(this).apply {
-            hint = if (provider.kind == OmegaProviderKind.LOCAL_OPENAI_COMPATIBLE)
-                "http://127.0.0.1:11434/v1/chat/completions" else provider.endpoint
-            isSingleLine = true
-            setText(prefs.getString("omega_endpoint_${provider.id}", provider.endpoint))
-        }
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(24, 12, 24, 0)
-            addView(TextView(this@MainActivity).apply {
-                text = if (provider.requiresSecret) "Anahtar cihazın Android Keystore kasasında şifrelenir." else "Yerel model sunucusu aynı cihazda loopback veya HTTPS üzerinden erişilebilir olmalı."
-            })
-            if (provider.requiresSecret) addView(keyInput)
-            addView(endpointInput)
-        }
-        AlertDialog.Builder(this).setTitle(provider.title + " yapılandırması").setView(panel)
-            .setPositiveButton("Güvenli kaydet ve seç") { _, _ ->
-                val endpoint = endpointInput.text.toString().trim()
-                val key = keyInput.text.toString().trim()
-                if (provider.kind == OmegaProviderKind.LOCAL_OPENAI_COMPATIBLE &&
-                    !(endpoint.startsWith("http://127.0.0.1") || endpoint.startsWith("http://localhost") || endpoint.startsWith("https://"))) {
-                    notice("Yerel uç nokta loopback veya HTTPS olmalı.")
+        AlertDialog.Builder(this).setTitle("Yerel model uç noktası").setView(endpoint)
+            .setPositiveButton("Kaydet") { _, _ ->
+                val value = endpoint.text.toString().trim()
+                if (!OmegaMultiModelClient.isLoopbackEndpoint(value)) {
+                    notice("Yalnızca bu cihazdaki loopback uç noktası kullanılabilir.")
                     return@setPositiveButton
                 }
-                if (provider.requiresSecret && (key.length < 16 || key.length > 4096)) {
-                    notice("Geçerli sağlayıcı API anahtarını gir.")
-                    return@setPositiveButton
+                prefs.edit {
+                    putString("omega_provider", provider.id)
+                    putString("omega_endpoint_${provider.id}", value)
                 }
-                try {
-                    if (provider.requiresSecret) OmegaSecretVault.save(this, "omega_${provider.id}_api_key", key)
-                    prefs.edit {
-                        putString("omega_provider", provider.id)
-                        putString("omega_endpoint_${provider.id}", endpoint)
-                    }
-                    keyInput.text?.clear()
-                    refreshModelSummary()
-                    notice(provider.title + " yapılandırması kaydedildi. Canlı bağlantı ilk sohbet isteğinde sınanır.")
-                } catch (_: Exception) {
-                    notice("Sağlayıcı bilgisi güvenli biçimde kaydedilemedi.")
-                }
+                refreshModelSummary()
             }.setNegativeButton("İptal", null).showProtected()
     }
 
     private fun omegaModelEntries(): List<OmegaModelEntry> = OmegaModelListProvider.list(
-        hasKey = { p -> runCatching { !OmegaSecretVault.read(this, "omega_${p.id}_api_key").isNullOrBlank() }.getOrDefault(false) },
-        hasEndpoint = { p -> !prefs.getString("omega_endpoint_${p.id}", "").isNullOrBlank() },
+        hasKey = { false },
+        hasEndpoint = { p -> OmegaMultiModelClient.isLoopbackEndpoint(prefs.getString("omega_endpoint_${p.id}", "").orEmpty()) },
         modelOverride = { p -> prefs.getString("omega_model_${p.id}", "") }
     )
     private fun refreshModelSummary() {
         if (!::selectedModelLabel.isInitialized) return
         val e = omegaModelEntries()
         val sel = prefs.getString("omega_provider", "openai")
-        val name = if (sel == "auto") "Otomatik Mod" else OmegaModelCatalog.byId(sel)?.title.orEmpty()
+        val name = selectedLocalOmegaProvider()?.title ?: "İmzalı sunucu"
         selectedModelLabel.text = "Seçili Model: " + name + " · " + e.size + " model tanımlı, " + e.count { it.readiness == OmegaModelReadiness.READY } + " hazır · " + OmegaAgentProfiles.all.size + " ajan"
     }
     private fun effectiveProvider(p: OmegaModelProvider): OmegaModelProvider {
@@ -586,34 +560,22 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
     private fun showOmegaModelMenu() {
         if (!appUnlocked || !uiReady || storageBlocked || session.state.value?.busy == true) return
-        val providers = OmegaModelCatalog.providers
-        val autoSelected = prefs.getString("omega_provider", "openai") == "auto"
-        val labels = listOf((if (autoSelected) "✓ " else "") + "Otomatik Mod · göreve göre sağlayıcı seç") +
-            omegaModelEntries().map { entry ->
-                val selected = prefs.getString("omega_provider", "openai") == entry.provider.id
-                (if (selected) "✓ " else "") + entry.label
-            } + "✎ Seçili sağlayıcının model kimliğini düzenle (Ultra vb.)"
-        AlertDialog.Builder(this).setTitle("Çoklu model seçimi")
-            .setItems(labels.toTypedArray()) { _, index ->
+        AlertDialog.Builder(this).setTitle("Model bağlantısı")
+            .setItems((listOf("İmzalı sunucu modeli seç", "Yerel model uç noktasını ayarla", "Yerel model kimliğini düzenle") +
+                OmegaModelCatalog.providers.map { it.title + " · katalog" }).toTypedArray()) { _, index ->
                 if (!appUnlocked || storageBlocked) return@setItems
-                if (index == providers.size + 1) { showOmegaModelIdEditor(); return@setItems }
-                if (index == 0) {
-                    prefs.edit { putString("omega_provider", "auto") }
-                    refreshModelSummary()
-                    notice("Otomatik Mod etkin. Her mesaj uygun ve yapılandırılmış sağlayıcıya yönlendirilecek.")
-                } else {
-                    val selected = providers[index - 1]
-                    prefs.edit { putString("omega_provider", selected.id) }
-                    refreshModelSummary()
-                    val hasKey = !selected.requiresSecret || runCatching {
-                        !OmegaSecretVault.read(this, "omega_${selected.id}_api_key").isNullOrBlank()
-                    }.getOrDefault(false)
-                    val hasEndpoint = selected.kind != OmegaProviderKind.LOCAL_OPENAI_COMPATIBLE ||
-                        !prefs.getString("omega_endpoint_${selected.id}", "").isNullOrBlank()
-                    notice(if (hasKey && hasEndpoint) selected.title + " seçildi. Sohbet bu sağlayıcıya yönlendirilecek."
-                        else selected.title + " seçildi ancak bağlantı henüz yapılandırılmadı. Ayarlar · API Anahtarı bölümünü aç.")
+                when (index) {
+                    0 -> {
+                        prefs.edit { putString("omega_provider", "owner-gateway") }
+                        refreshModelSummary()
+                        configureModel()
+                    }
+                    1 -> showOmegaApiKeyDialog()
+                    2 -> if (selectedLocalOmegaProvider() != null) showOmegaModelIdEditor()
+                         else notice("Önce yerel model uç noktasını ayarla.")
+                    else -> notice("Katalog kaydı; canlı model için imzalı sunucudan doğrula.")
                 }
-            }.setNegativeButton("Vazgeç", null).showProtected()
+            }.setNegativeButton("Kapat", null).showProtected()
     }
 
     private fun showOmegaAgentMenu() {
@@ -1090,42 +1052,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         return true
     }
 
+    private fun selectedLocalOmegaProvider(): OmegaModelProvider? =
+        OmegaModelCatalog.byId(prefs.getString("omega_provider", "owner-gateway"))?.takeIf {
+            it.kind == OmegaProviderKind.LOCAL_OPENAI_COMPATIBLE
+        }
+
     private fun sendOmegaChat(raw: String): Boolean {
         if (!appUnlocked || !foreground || !uiReady || storageBlocked || raw.isBlank()) return false
-        val selectedId = prefs.getString("omega_provider", "openai").orEmpty()
-        val providerBase = if (selectedId == "auto") {
-            val configured = OmegaModelCatalog.providers.filter { candidate ->
-                val keyReady = !candidate.requiresSecret || runCatching {
-                    !OmegaSecretVault.read(this, "omega_${candidate.id}_api_key").isNullOrBlank()
-                }.getOrDefault(false)
-                val endpointReady = candidate.kind != OmegaProviderKind.LOCAL_OPENAI_COMPATIBLE ||
-                    !prefs.getString("omega_endpoint_${candidate.id}", "").isNullOrBlank()
-                keyReady && endpointReady
-            }
-            val route = OmegaAutoRouter.select(raw, configured)
-            if (route.provider == null) {
-                connectionStatus.text = route.reason
-                return false
-            }
-            connectionStatus.text = route.reason
-            route.provider
-        } else OmegaModelCatalog.byId(selectedId)
-        val provider = providerBase?.let { effectiveProvider(it) }
-        if (provider == null) {
-            connectionStatus.text = "Model sağlayıcısı seçilmedi."
-            return false
-        }
-        val apiKey = if (provider.requiresSecret) try {
-            OmegaSecretVault.read(this, "omega_${provider.id}_api_key")
-        } catch (_: Exception) { null } else null
-        if (provider.requiresSecret && apiKey.isNullOrBlank()) {
-            connectionStatus.text = provider.title + " API anahtarı eksik. Ayarlar bölümünden kaydet."
-            return false
-        }
-        val endpoint = if (provider.kind == OmegaProviderKind.LOCAL_OPENAI_COMPATIBLE)
-            prefs.getString("omega_endpoint_${provider.id}", "").orEmpty() else provider.endpoint
-        if (endpoint.isBlank()) {
-            connectionStatus.text = "Yerel model uç noktası yapılandırılmadı."
+        val provider = selectedLocalOmegaProvider()?.let { effectiveProvider(it) } ?: return false
+        val endpoint = prefs.getString("omega_endpoint_${provider.id}", "").orEmpty()
+        if (!OmegaMultiModelClient.isLoopbackEndpoint(endpoint)) {
+            connectionStatus.text = "Geçerli yerel loopback uç noktası yapılandırılmadı."
             return false
         }
         val agent = OmegaAgentHub.route(raw, prefs.getString("omega_agent_mode", "auto").orEmpty())
@@ -1136,7 +1073,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             connectionStatus.text = provider.title + " · " + agent.displayName + " isteği gönderiliyor…"
             thread {
                 val result = runCatching {
-                    OmegaMultiModelClient.chat(provider, apiKey, raw, agent.systemPrompt, endpoint)
+                    OmegaMultiModelClient.chat(provider, null, raw, agent.systemPrompt, endpoint)
                 }
                 runOnUiThread {
                     sendButton.isEnabled = appUnlocked && !storageBlocked
@@ -1174,7 +1111,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             notice("Ben OMEGA, KRAL Asistan. Model ve ajan katalogları ana ekranda kullanılabilir.")
             return true
         }
-        if (KralCore.parse(raw) is KralCommand.Chat) return sendOmegaChat(raw)
+        if (KralCore.parse(raw) is KralCommand.Chat && selectedLocalOmegaProvider() != null) return sendOmegaChat(raw)
         return try {
             val command = KralCore.parse(raw)
             val remoteVerified = if (command is KralCommand.Chat && appUnlocked && !storageBlocked) {
@@ -1274,7 +1211,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun configureModel() {
         if (session.state.value?.busy == true) return
-        if (prefs.getString("endpoint", "").isNullOrBlank()) { showOmegaModelMenu(); return }
         val fields = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 16, 24, 0) }
         val endpoint = EditText(this).apply {
             hint = "https://sana-ait-sunucu.example"

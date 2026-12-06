@@ -14,7 +14,7 @@ class OmegaAgentsModelsMockTest {
             assertTrue(r.systemPrompt.contains("Model önerir"))
         }
     }
-    @Test fun everyCatalogProviderReturnsAnswerFromMockServer() {
+    @Test fun onlyLocalProviderReturnsAnswerFromMockServer() {
         val server = java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"))
         val seen = java.util.Collections.synchronizedList(mutableListOf<String>())
         val t = Thread {
@@ -48,19 +48,28 @@ class OmegaAgentsModelsMockTest {
         try {
             val base = "http://127.0.0.1:" + server.localPort
             assertEquals(8, OmegaModelCatalog.providers.size)
-            OmegaModelCatalog.providers.forEach { p ->
-                val ep = when (p.kind) {
-                    OmegaProviderKind.GEMINI -> "$base/v1beta/models"
-                    OmegaProviderKind.ANTHROPIC -> "$base/v1/messages"
-                    else -> "$base/v1/chat/completions"
+            val ep = "$base/v1/chat/completions"
+            OmegaModelCatalog.providers.filter { it.requiresSecret }.forEach { p ->
+                try {
+                    OmegaMultiModelClient.chat(p.copy(endpoint = ep), "synthetic", "selam", "sys", ep)
+                    fail("Cloud provider must require the signed gateway")
+                } catch (e: IllegalArgumentException) {
+                    assertEquals("CLOUD_PROVIDER_REQUIRES_OWNER_GATEWAY", e.message)
                 }
-                val key = if (p.requiresSecret) "TEST_KEY_${p.id}" else null
-                assertEquals("MOCK_OK", OmegaMultiModelClient.chat(p.copy(endpoint = ep), key, "selam", "sys", ep))
             }
-            assertTrue(seen.any { it.contains("gemini-3.5-flash:generateContent") })
-            assertTrue(seen.any { it.contains("TEST_KEY_xai") })
-            assertTrue(seen.any { it.contains("TEST_KEY_anthropic") })
-            assertEquals(8, seen.size)
+            val local = OmegaModelCatalog.providers.first { it.kind == OmegaProviderKind.LOCAL_OPENAI_COMPATIBLE }
+            assertEquals("MOCK_OK", OmegaMultiModelClient.chat(local, null, "selam", "sys", ep))
+            assertEquals(listOf("/v1/chat/completions|"), seen.toList())
         } finally { server.close() }
+    }
+    @Test fun rejectsRemotePrefixConfusionAndCredentials() {
+        listOf("http://127.0.0.1.attacker.invalid/v1/chat/completions",
+               "http://localhost@attacker.invalid/v1/chat/completions",
+               "http://user@localhost/v1/chat/completions",
+               "https://example.org/v1/chat/completions",
+               "http://localhost/v1/chat/completions?secret=1").forEach {
+            assertFalse(OmegaMultiModelClient.isLoopbackEndpoint(it))
+        }
+        assertTrue(OmegaMultiModelClient.isLoopbackEndpoint("http://localhost:11434/v1/chat/completions"))
     }
 }

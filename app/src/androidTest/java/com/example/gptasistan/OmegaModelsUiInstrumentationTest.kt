@@ -124,22 +124,23 @@ class OmegaModelsUiInstrumentationTest {
             assertTrue("Ekranda gorunmeyen ajanlar: ${missing.map { it.title }}", missing.isEmpty())
             log.appendLine("AJAN_KONTROL: ${OmegaAgentProfiles.all.size}/${OmegaAgentProfiles.all.size} ajan ekranda PASS")
             back()
-            scenario.onActivity { a -> views(a.window.decorView).filterIsInstance<Button>().first { it.text == "Ayarlar · API Anahtarı" }.performClick() }
-            val keys = screenTexts()
-            log.appendLine("API_ANAHTARI_DIYALOG: " + keys.joinToString(" || "))
-            listOf("Gemini", "Grok", "OpenAI").forEach { k -> assertTrue("$k anahtar satiri yok: $keys", keys.any { it.contains(k) && it.contains("API anahtarı") }) }
-            val geminiNode = findNode { it.contains("Gemini") && it.contains("API anahtarı") }
-            assertNotNull("Gemini satiri erisilebilirlik agacinda bulunamadi", geminiNode)
-            geminiNode!!
-            var target: AccessibilityNodeInfo? = geminiNode
+            scenario.onActivity { a -> views(a.window.decorView).filterIsInstance<Button>().first { it.text == "Ayarlar · Yerel model" }.performClick() }
+            val localOnly = screenTexts()
+            log.appendLine("YEREL_MODEL_DIYALOG: " + localOnly.joinToString(" || "))
+            val supported = OmegaModelCatalog.providers.filter { it.kind == OmegaProviderKind.LOCAL_OPENAI_COMPATIBLE }
+            supported.forEach { p -> assertTrue(localOnly.any { it.contains(p.title) }) }
+            assertFalse("Cloud providers may not be configured on the device", localOnly.any {
+                it.contains("Gemini") || it.contains("OpenAI") || it.contains("Grok") || it.contains("API anahtarı")
+            })
+            val node = findNode { it == supported.first().title }
+            assertNotNull("Yerel model satırı bulunamadı.", node)
+            var target: AccessibilityNodeInfo? = node
             while (target != null && !target.isClickable) target = target.parent
-            assertTrue("Gemini satiri tiklanamadi", (target ?: geminiNode).performAction(AccessibilityNodeInfo.ACTION_CLICK))
-            Thread.sleep(800)
+            assertTrue((target ?: node!!).performAction(AccessibilityNodeInfo.ACTION_CLICK))
             val setup = screenTexts()
-            log.appendLine("GEMINI_KURULUM: " + setup.joinToString(" || "))
-            assertTrue("Gemini anahtar alani yok: $setup", setup.any { it.contains("Gemini") && it.contains("yapılandırması") } && setup.any { it.contains("Sağlayıcı API anahtarı") } && setup.any { it.contains("kaydet", true) })
-            log.appendLine("API_ANAHTARI_KONTROL: Gemini/Grok/OpenAI satirlari + sifreli anahtar alani PASS")
-            back(); back()
+            assertTrue(setup.any { it.contains("Yerel model uç noktası") })
+            assertFalse(setup.any { it.contains("API anahtarı") })
+            back()
         } finally {
             Log.i("OMEGA_UI_EVIDENCE", log.toString())
             runCatching {
