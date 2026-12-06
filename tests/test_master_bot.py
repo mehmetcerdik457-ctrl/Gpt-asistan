@@ -175,10 +175,10 @@ class LiveAPITests(unittest.TestCase):
         self.assertIn("api_vitals_no_data", report["reasons"])
 
         def denied(*_):
-            raise APIHold("api_access_denied")
+            raise APIHold("api_permission_or_policy_denied")
         code, report = self.run_api(denied)
         self.assertEqual(code, 2)
-        self.assertIn("api_access_denied", report["reasons"])
+        self.assertIn("api_permission_or_policy_denied", report["reasons"])
         with patch("automation.master_bot.google_transport", side_effect=APIHold("adc_unavailable")):
             code, report = self.run_api()
         self.assertEqual(code, 2)
@@ -213,6 +213,48 @@ class LiveAPITests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(report["reasons"], ["sqlite_persistence_failed"])
 
+
+
+class ReportingTransportStatusTests(unittest.TestCase):
+    def test_auth_policy_quota_and_service_failures_are_distinct(self):
+        from types import ModuleType, SimpleNamespace
+        from unittest.mock import MagicMock, Mock
+        from automation.master_bot import google_transport
+
+        google = ModuleType("google")
+        auth = ModuleType("google.auth")
+        google.auth = auth
+        auth.default = Mock(return_value=(object(), None))
+        auth.impersonated_credentials = SimpleNamespace()
+        class FakeAuthError(Exception):
+            pass
+        requests = ModuleType("requests")
+        requests.exceptions = SimpleNamespace(RequestException=type("RequestError", (Exception,), {}))
+        session = MagicMock()
+        modules = {
+            "google": google, "google.auth": auth,
+            "google.auth.exceptions": SimpleNamespace(
+                DefaultCredentialsError=type("NoCredentials", (FakeAuthError,), {}),
+                RefreshError=type("RefreshError", (FakeAuthError,), {}),
+                GoogleAuthError=FakeAuthError),
+            "google.auth.transport": ModuleType("google.auth.transport"),
+            "google.auth.transport.requests": SimpleNamespace(AuthorizedSession=Mock(return_value=session)),
+            "requests": requests, "requests.exceptions": requests.exceptions,
+        }
+        with patch.dict(sys.modules, modules):
+            transport = google_transport()
+            for status, reason in (
+                (401, "api_authentication_failed"), (403, "api_permission_or_policy_denied"),
+                (429, "api_rate_or_quota_limited"), (500, "api_unavailable"),
+                (404, "api_package_unavailable"),
+            ):
+                with self.subTest(status=status):
+                    response = session.post.return_value.__enter__.return_value
+                    response.status_code = status
+                    with self.assertRaises(APIHold) as result:
+                        transport("https://playdeveloperreporting.googleapis.com/test", {})
+                    self.assertEqual(str(result.exception), reason)
+                    response.iter_content.assert_not_called()
 
 if __name__ == "__main__":
     unittest.main()
