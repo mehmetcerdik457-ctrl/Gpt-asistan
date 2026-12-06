@@ -6,6 +6,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class OmegaSecretVaultTest {
+    @Test fun openAiCredentialsAreNotStoredOnAndroid() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        try {
+            OmegaSecretVault.save(context, "omega_openai_api_key", "synthetic-test-value")
+            fail("Direct OpenAI credential must not be stored")
+        } catch (error: IllegalArgumentException) {
+            assertEquals("OPENAI_SERVER_GATEWAY_REQUIRED", error.message)
+        }
+        assertNull(OmegaSecretVault.read(context, "omega_openai_api_key"))
+    }
     @Test fun secretRoundTripsThroughKeystoreCiphertext() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         OmegaSecretVault.delete(context, "test_secret")

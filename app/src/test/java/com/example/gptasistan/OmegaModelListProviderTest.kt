@@ -3,6 +3,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class OmegaModelListProviderTest {
+    @Test fun deviceStoredOpenAiKeyCannotMarkProviderReady() {
+        val rows = OmegaModelListProvider.list({ it.id == "openai" || it.id == "gemini" }, { false }, { null })
+        assertEquals(OmegaModelReadiness.NEEDS_GATEWAY, rows.first { it.provider.id == "openai" }.readiness)
+        assertEquals(OmegaModelReadiness.READY, rows.first { it.provider.id == "gemini" }.readiness)
+        val verified = OmegaModelListProvider.list({ false }, { false }, { "unverified-override" }, "verified-server-model")
+            .first { it.provider.id == "openai" }
+        assertEquals(OmegaModelReadiness.READY, verified.readiness)
+        assertEquals("verified-server-model", verified.effectiveModelId)
+    }
     @Test fun listsAllModelsEvenWithoutKeys() {
         val l = OmegaModelListProvider.list({ false }, { false }, { null })
         println("ModelListProvider(no key): " + l.joinToString(" | ") { it.label })
@@ -16,6 +25,6 @@ class OmegaModelListProviderTest {
         val ready = l.filter { it.readiness == OmegaModelReadiness.READY }.map { it.provider.id }.toSet()
         assertEquals(setOf("xai", "gemini", "llama"), ready)
         assertEquals("grok-ultra-test", l.first { it.provider.id == "xai" }.effectiveModelId)
-        assertEquals("openai", l.first { it.readiness == OmegaModelReadiness.NEEDS_KEY }.provider.id)
+        assertEquals(OmegaModelReadiness.NEEDS_GATEWAY, l.first { it.provider.id == "openai" }.readiness)
     }
 }
