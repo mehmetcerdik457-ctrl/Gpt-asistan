@@ -62,11 +62,15 @@ def google_transport(impersonate=None):
         try:
             with session.post(url, json=body, timeout=(5, 15), max_allowed_time=20,
                               allow_redirects=False, stream=True) as response:
-                if response.status_code in (401, 403):
-                    raise APIHold("api_access_denied")
+                if response.status_code == 401:
+                    raise APIHold("api_authentication_failed")
+                if response.status_code == 403:
+                    raise APIHold("api_permission_or_policy_denied")
                 if response.status_code == 404:
                     raise APIHold("api_package_unavailable")
-                if response.status_code == 429 or response.status_code >= 500:
+                if response.status_code == 429:
+                    raise APIHold("api_rate_or_quota_limited")
+                if response.status_code >= 500:
                     raise APIHold("api_unavailable")
                 if response.status_code != 200:
                     raise APIHold("api_request_rejected")
