@@ -10,11 +10,15 @@ import hashlib
 import json
 import re
 import time
+from worker_fleet.registry import local_adapter
 
 MAX_LOGICAL_SLOTS = 50
 MAX_PARALLEL = 4
 _ID = re.compile(r"W(?:0[1-9]|[1-4][0-9]|50)\Z")
-_ALLOWED = {"status", "memory.search", "history.recent", "models.cached"}
+_ROLE_CAPABILITIES = {"evidence.sha256": ("W10", "evidence_ledger"),
+                      "python.syntax": ("W11", "python_build"),
+                      "code.search": ("W18", "code_search")}
+_ALLOWED = {"status", "memory.search", "history.recent", "models.cached"} | set(_ROLE_CAPABILITIES)
 
 
 def validate(payload):
@@ -36,6 +40,14 @@ def validate(payload):
         used.add(ident)
         if not isinstance(kind, str) or kind not in _ALLOWED or not isinstance(args, dict):
             raise ValueError("WORKER_CAPABILITY_DENIED")
+        if kind in _ROLE_CAPABILITIES:
+            expected = {"text", "query"} if kind == "code.search" else {"text"}
+            if (ident != _ROLE_CAPABILITIES[kind][0] or set(args) != expected or
+                    not isinstance(args.get("text"), str) or len(args["text"]) > 8192):
+                raise ValueError("WORKER_ROLE_ARGS_DENIED")
+            if kind == "code.search" and (not isinstance(args.get("query"), str) or
+                    not 1 <= len(args["query"]) <= 256):
+                raise ValueError("WORKER_ROLE_ARGS_DENIED")
         if kind in ("status", "models.cached") and args:
             raise ValueError("WORKER_ARGS_DENIED")
         if kind == "history.recent":
@@ -58,6 +70,17 @@ def _execute(gateway, job):
             answer = {"memories": gateway.store.recall(args["query"], limit=args["limit"])}
         elif kind == "history.recent":
             answer = {"messages": gateway.store.history(limit=args["limit"])}
+        elif kind in _ROLE_CAPABILITIES:
+            slot, role = _ROLE_CAPABILITIES[kind]
+            if job["id"] != slot:
+                return {"id": job["id"], "status": "DENIED"}
+            answer = local_adapter(role, args)
+            if answer.get("status") != "SUCCESS":
+                return {"id": job["id"], "status": "BLOCKED_LOCAL_READ"}
+            if "matching_lines" in answer:
+                lines = answer["matching_lines"]
+                answer["matching_lines"] = lines[:256]
+                answer["truncated"] = len(lines) > 256
         elif kind == "models.cached":
             now = time.time()
             with gateway.lock:
