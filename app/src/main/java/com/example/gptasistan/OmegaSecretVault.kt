@@ -30,6 +30,7 @@ object OmegaSecretVault {
     }
 
     fun save(context: Context, name: String, secret: String) {
+        require(!name.endsWith("_api_key")) { "PROVIDER_CREDENTIAL_SERVER_ONLY" }
         require(name.matches(Regex("[a-z0-9_]{1,64}")))
         require(secret.isNotBlank() && secret.length <= 4096)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -41,6 +42,7 @@ object OmegaSecretVault {
     }
 
     fun read(context: Context, name: String): String? {
+        if (name.endsWith("_api_key")) return null
         val packed = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(name, null) ?: return null
         val bytes = Base64.decode(packed, Base64.NO_WRAP)
         require(bytes.size > 12)

@@ -22,6 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import owner_auth_v1 as auth
+from . import openai_config
 from .play_gateway_boundary import PlayBoundaryError
 from .play_rtdn import ENDPOINT as RTDN_PATH, RtdnDenied, RtdnRetry
 from . import email_otp, kral_memory, idempotency, owner_workers, task_runtime
@@ -63,11 +64,11 @@ class OpenAIProvider:
     name = "openai"
 
     def configured(self):
-        return bool(os.getenv("OPENAI_API_KEY", "").strip())
+        return bool(openai_config.api_key())
 
     def candidates(self):
         models = [m.strip() for m in os.getenv("OPENAI_ALLOWED_MODELS", "").split(",") if m.strip()]
-        if len(models) > 4 or any(not MODEL_ID.fullmatch(m) for m in models):
+        if len(models) > 4 or any(not MODEL_ID.fullmatch(m) or openai_config.contains_credential(m) for m in models):
             raise Denied("MODEL_CONFIGURATION_INVALID", 503)
         preferred = os.getenv("OPENAI_MODEL_PREFERRED", "").strip()
         ordered = list(dict.fromkeys(models))
@@ -117,7 +118,7 @@ class OpenAIProvider:
 
     def reply_with_metadata(self, model, message, *, probe=False,
                             request_metadata=None, client_request_id=None):
-        key = os.getenv("OPENAI_API_KEY", "").strip()
+        key = openai_config.api_key()
         if not key:
             raise Denied("PROVIDER_NOT_CONFIGURED", 503)
         payload = {"model": model, "input": message,
@@ -132,6 +133,10 @@ class OpenAIProvider:
         headers = {
             "Authorization": "Bearer " + key, "Content-Type": "application/json",
             "User-Agent": "kral-owner-gateway/1.0"}
+        try:
+            headers.update(openai_config.project_headers())
+        except openai_config.ProjectConfigurationError:
+            raise Denied("OPENAI_PROJECT_CONFIGURATION_INVALID", 503) from None
         if client_request_id is not None:
             if (not isinstance(client_request_id, str) or not client_request_id.isascii()
                     or not 1 <= len(client_request_id) <= 512):
