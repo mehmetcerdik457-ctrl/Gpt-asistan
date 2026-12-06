@@ -7,6 +7,10 @@ from pathlib import Path
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
+from contextlib import nullcontext
+from types import ModuleType
+import sys
 
 from server.play_preflight import main, preflight
 from server.play_runtime import PlayRuntime, RuntimeConfigurationError
@@ -231,6 +235,56 @@ class PlayPreflightTests(unittest.TestCase):
         self.assertEqual(exit_code, 0)
         self.assertEqual(json.loads(output.getvalue())["state"], "CONFIGURED")
         self.assertNotIn(self.oauth_value, output.getvalue())
+
+
+    def test_database_excess_privileges_denied(self):
+        # Isolate only the PostgreSQL transport; exercise actual preflight.
+        required = {11: {'SELECT', 'INSERT', 'UPDATE'},
+                    12: {'SELECT', 'INSERT'},
+                    13: {'SELECT', 'INSERT', 'UPDATE'}}
+        tables = {11: ('play_token_owners', ['token_sha256', 'owner_id'], ['token_sha256']),
+                  12: ('play_rtdn_audit', ['message_digest', 'payload_digest', 'purchase_token_digest', 'outcome', 'recorded_at_ms'], ['message_digest']),
+                  13: ('play_verified_snapshots', ['purchase_token_sha256', 'product_id', 'owner_hmac', 'provider_state', 'expiry_ms', 'acknowledged', 'historical_access', 'observed_at_ms'], ['purchase_token_sha256', 'product_id'])}
+        pq = ModuleType('psycopg.pq')
+        pq.TransactionStatus = SimpleNamespace(IDLE=0)
+        postgres = ModuleType('psycopg')
+        postgres.pq = pq
+        class Connection:
+            info = SimpleNamespace(transaction_status=0)
+            def close(self):
+                pass
+            def transaction(self):
+                return nullcontext()
+            def execute(self, query, args=()):
+                if query.startswith('SET '):
+                    rows = []
+                elif 'FROM pg_catalog.pg_roles' in query:
+                    rows = [(False,) * 5]
+                elif 'SELECT oid,nspowner' in query:
+                    rows = [(10, 99)]
+                elif 'pg_has_role' in query:
+                    rows = [(False,)]
+                elif 'has_schema_privilege' in query:
+                    rows = [(True, False)]
+                elif 'pg_catalog.pg_attribute' in query and 'pg_catalog.pg_index' not in query:
+                    rows = [(name, column, oid, 99) for oid, (name, columns, _) in tables.items() for column in columns]
+                elif 'pg_catalog.pg_index' in query:
+                    rows = [(name, keys) for name, _, keys in tables.values()]
+                elif 'has_table_privilege' in query:
+                    oid, permission = args
+                    rows = [(permission in required[oid] or (oid, permission) == extra,)]
+                else:
+                    raise AssertionError('unexpected SQL')
+                return SimpleNamespace(fetchone=lambda: rows[0], fetchall=lambda: rows)
+        self.store.db_factory = Connection
+        for extra in (None, (11, 'DELETE'), (13, 'TRUNCATE'), (12, 'UPDATE'), (12, 'SELECT WITH GRANT OPTION')):
+            with self.subTest(extra=extra), patch.dict(sys.modules, {'psycopg': postgres, 'psycopg.pq': pq}):
+                report = self.run_check(check_database=True)
+                self.assertEqual(report['checks']['database']['code'],
+                    'DATABASE_READ_ONLY_CHECKS_PASSED' if extra is None else 'DATABASE_ROLE_TOO_PRIVILEGED')
+                self.assertEqual(report['ok'], extra is None)
+                self.assertFalse(report['production_acceptance'])
+        self.assertEqual(self.oauth_calls, [])
 
 
 if __name__ == "__main__":
