@@ -498,9 +498,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun showOmegaApiKeyDialog() {
         if (!appUnlocked || !uiReady || storageBlocked) return
-        val provider = OmegaModelCatalog.providers.firstOrNull {
+        val providers = OmegaModelCatalog.providers.filter {
             it.kind == OmegaProviderKind.LOCAL_OPENAI_COMPATIBLE
-        } ?: return
+        }
+        AlertDialog.Builder(this).setTitle("Yerel model seç")
+            .setItems(providers.map { it.title }.toTypedArray()) { _, index ->
+                if (appUnlocked && foreground && uiReady && !storageBlocked) showLocalOmegaSetup(providers[index])
+            }.setNegativeButton("Kapat", null).showProtected()
+    }
+
+    private fun showLocalOmegaSetup(provider: OmegaModelProvider) {
         val endpoint = EditText(this).apply {
             hint = "http://127.0.0.1:11434/v1/chat/completions"
             setText(prefs.getString("omega_endpoint_${provider.id}", ""))

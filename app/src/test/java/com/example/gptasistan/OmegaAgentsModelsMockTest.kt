@@ -57,7 +57,7 @@ class OmegaAgentsModelsMockTest {
                     assertEquals("CLOUD_PROVIDER_REQUIRES_OWNER_GATEWAY", e.message)
                 }
             }
-            val local = OmegaModelCatalog.providers.single { it.kind == OmegaProviderKind.LOCAL_OPENAI_COMPATIBLE }
+            val local = OmegaModelCatalog.providers.first { it.kind == OmegaProviderKind.LOCAL_OPENAI_COMPATIBLE }
             assertEquals("MOCK_OK", OmegaMultiModelClient.chat(local, null, "selam", "sys", ep))
             assertEquals(listOf("/v1/chat/completions|"), seen.toList())
         } finally { server.close() }
