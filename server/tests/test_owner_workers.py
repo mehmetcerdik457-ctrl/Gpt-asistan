@@ -116,6 +116,15 @@ class OwnerWorkerTests(unittest.TestCase):
         self.assertEqual(self.provider.calls, 0)
         self.assertEqual(len(data["task_sha256"]), 64)
 
+    def test_signed_fleet_roles_execute_local_adapters_only(self):
+        payload = {"tasks": [self.job(i, "fleet.run") for i in range(1, 51)], "max_parallel": 4}
+        status, data = self.post(payload)
+        self.assertEqual(status, 200)
+        self.assertEqual((data["fleet_completed"], data["fleet_not_configured"], data["fleet_blocked"]), (6, 44, 0))
+        self.assertEqual(len({r["role"] for r in data["results"]}), 50)
+        self.assertEqual(self.provider.calls, 0)
+        self.assertEqual(self.post(payload, headers={"Content-Type": "application/json"})[0], 403)
+
     def test_signed_memory_search_and_wal_persistence(self):
         with self.store.connect() as db:
             self.assertEqual(db.execute("PRAGMA journal_mode").fetchone()[0], "wal")
