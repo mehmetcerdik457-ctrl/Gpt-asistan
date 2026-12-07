@@ -1,0 +1,52 @@
+name: ORBA KRAL private test candidate
+on:
+  push:
+    branches: [candidate/orba-kral-private-test-20261207]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - name: Build and verify non-production test artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+          ./gradlew --no-daemon -PorbaPrivateTest=true :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:bundleRelease
+          mkdir -p build/orba-private-test
+          dst=build/orba-private-test
+          cp app/build/outputs/apk/debug/app-debug.apk "$dst/orba-private-test-debug.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "$dst/orba-private-test-unsigned.aab"
+          aapt="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$aapt" dump badging "$dst/orba-private-test-debug.apk" > "$dst/apk-badging.txt"
+          grep -q "^package: name='com.orbastudios.kralgenesis' " "$dst/apk-badging.txt"
+          "$signer" verify --print-certs "$dst/orba-private-test-debug.apk" > "$dst/apk-signer.txt"
+          bt="$RUNNER_TEMP/bundletool.jar"
+          curl -fsSLo "$bt" https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar
+          java -jar "$bt" validate --bundle="$dst/orba-private-test-unsigned.aab"
+          test "$(java -jar "$bt" dump manifest --bundle="$dst/orba-private-test-unsigned.aab" --module=base --xpath='/manifest/@package')" = "com.orbastudios.kralgenesis"
+          unzip -Z1 "$dst/orba-private-test-unsigned.aab" > "$dst/aab-files.txt"
+          if grep -Ei '^META-INF/[^/]+\.(SF|RSA|DSA|EC)$' "$dst/aab-files.txt"; then echo "AAB unexpectedly signed"; exit 1; fi
+          printf '%s\n' "$GITHUB_SHA" > "$dst/SOURCE_COMMIT.txt"
+          (cd "$dst" && sha256sum orba-private-test-debug.apk orba-private-test-unsigned.aab > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orba-kral-private-test-not-for-production
+          path: build/orba-private-test/
+          if-no-files-found: error

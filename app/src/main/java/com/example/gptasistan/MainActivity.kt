@@ -406,10 +406,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             text = getString(R.string.action_expert_worker_tasks)
             setOnClickListener { showExpertMenu() }
         })
-        root.addView(Button(this).apply {
-            text = "Google Play aboneliği"
-            setOnClickListener { unlock { showPlaySubscriptions() } }
-        })
+        if (!BuildConfig.ORBA_PRIVATE_TEST) {
+            root.addView(Button(this).apply {
+                text = "Google Play aboneliği"
+                setOnClickListener { unlock { showPlaySubscriptions() } }
+            })
+        }
         connectionStatus = TextView(this).apply {
             text = if ((prefs.getString("endpoint", "") ?: "").isBlank())
                 getString(R.string.status_model_not_configured) else getString(R.string.status_model_unverified)
@@ -1240,6 +1242,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun playScope(): PlayUiScope? {
+        if (BuildConfig.ORBA_PRIVATE_TEST) return null
         if (!appUnlocked || !foreground || storageBlocked || !uiReady || isFinishing || isDestroyed) return null
         val base = prefs.getString("endpoint", "").orEmpty().trimEnd('/')
         val owner = prefs.getString("owner_id", "").orEmpty()
@@ -1247,6 +1250,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun showPlaySubscriptions() {
+        if (BuildConfig.ORBA_PRIVATE_TEST) {
+            notice("Bu özel test sürümünde abonelik kapalı.")
+            return
+        }
         val scope = playScope() ?: run {
             notice("Abonelik için önce sahip sunucusu bağlantısını doğrula.")
             return
