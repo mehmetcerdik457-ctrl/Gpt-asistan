@@ -1,10 +1,18 @@
 plugins { id("com.android.application"); kotlin("android") }
 
+// Explicit opt-in for the separate ORBA private-test identity.
+val orbaPrivateTest = providers.gradleProperty("orbaPrivateTest").map {
+    require(it == "true" || it == "false") { "orbaPrivateTest must be true or false" }
+    it == "true"
+}.orElse(false).get()
+
 android {
+    buildFeatures { buildConfig = true }
     namespace = "com.example.gptasistan"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.example.gptasistan.genesis"
+        applicationId = if (orbaPrivateTest) "com.orbastudios.kralgenesis" else "com.example.gptasistan.genesis"
+        buildConfigField("boolean", "ORBA_PRIVATE_TEST", orbaPrivateTest.toString())
         minSdk = 26
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         targetSdk = 36
@@ -12,7 +20,7 @@ android {
         versionName = "1.0.12"
         ndk { abiFilters += setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64") }
     }
-    val releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+    val releaseKeystorePath = if (orbaPrivateTest) null else System.getenv("ANDROID_KEYSTORE_PATH")
 
     signingConfigs {
         if (!releaseKeystorePath.isNullOrBlank()) {
