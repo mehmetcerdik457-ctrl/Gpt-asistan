@@ -1,0 +1,35 @@
+name: OpenAI read-only catalog gate
+on:
+  push:
+    branches:
+      - integration/kral-omega-genesis-final-20261207
+permissions:
+  contents: read
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check existing credentials and read model catalog
+        shell: bash
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          KRAL_OPENAI_API_KEY: ${{ secrets.KRAL_OPENAI_API_KEY }}
+          OPENAI_PROJECT_ID: ${{ secrets.OPENAI_PROJECT_ID }}
+        run: |
+          if [[ -z "$OPENAI_API_KEY" && -z "$KRAL_OPENAI_API_KEY" ]]; then
+            echo 'CATALOG_NOT_RUN: existing GitHub credential unavailable'
+            exit 2
+          fi
+          if python -m server.openai_model_inventory --check-api >/dev/null 2>&1; then
+            echo 'CATALOG_GET_PASS: read-only; model invocation not tested'
+          else
+            echo 'CATALOG_GET_FAIL: details withheld from public logs'
+            exit 1
+          fi
