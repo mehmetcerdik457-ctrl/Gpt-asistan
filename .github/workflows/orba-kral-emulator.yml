@@ -1,0 +1,57 @@
+name: ORBA exact artifact emulator proof
+on:
+  push:
+    branches: [candidate/orba-kral-private-test-20261207]
+    paths: [.github/workflows/orba-kral-emulator.yml, scripts/orba_private_emulator.sh]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 36]
+    env:
+      EXPECTED_API: ${{ matrix.api }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47720607553
+          name: orba-kral-private-test-not-for-production
+          path: input
+      - name: Verify previously delivered candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cat input/SOURCE_COMMIT.txt)" = 47fffec32af2e16f84b966ba0ebef32321f58483
+          cd input
+          echo '5c9189156dc0921373fca632ad3c5893619d3b6a9f93168975b8bde7a1165cad  orba-private-test-debug.apk' | sha256sum -c -
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+= "static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and launch on clean emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_2
+          emulator-boot-timeout: 240
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/orba_private_emulator.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orba-emulator-api-${{ matrix.api }}
+          path: proof/
+          if-no-files-found: warn
