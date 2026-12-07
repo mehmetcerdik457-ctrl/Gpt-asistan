@@ -3,6 +3,10 @@ on:
   push:
     branches:
       - integration/kral-omega-genesis-final-20261207
+    paths:
+      - '.github/workflows/openai-readonly-catalog.yml'
+      - 'server/openai_model_inventory.py'
+      - 'server/openai_config.py'
 permissions:
   contents: read
 jobs:

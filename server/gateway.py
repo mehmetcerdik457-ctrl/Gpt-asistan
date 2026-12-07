@@ -24,7 +24,7 @@ from pathlib import Path
 from . import owner_auth_v1 as auth
 from .play_gateway_boundary import PlayBoundaryError
 from .play_rtdn import ENDPOINT as RTDN_PATH, RtdnDenied, RtdnRetry
-from . import email_otp, kral_memory, idempotency, owner_workers, task_runtime, openai_config
+from . import email_otp, kral_memory, idempotency, owner_workers, task_runtime, openai_config, openai_model_inventory
 
 CONTRACT = "OMEGA-OWNER-API-V1"
 PREFIX = "/api/v1/owner/"
@@ -310,6 +310,7 @@ class Gateway:
         self.models = {}
         self.lock = threading.Lock()
         self.probe_at = 0.0
+        self._catalog_at = None
         self.probe_errors = []
         self._probe_active = None
         self._probe_configuration = None
@@ -648,6 +649,26 @@ class Gateway:
                 return owner_workers.run_batch(self, data)
             except (ValueError, TypeError):
                 raise Denied("WORKER_REQUEST_DENIED", 400) from None
+        if path == PREFIX + "models/catalog":
+            if data:
+                raise Denied("MODEL_FIELDS_DENIED")
+            # Separate, explicitly requested metadata read. Never probes Responses.
+            # Limit requests across the signed owner gateway, even on failures.
+            with self.lock:
+                now = time.monotonic()
+                if self._catalog_at is not None and now - self._catalog_at < 60:
+                    raise Denied("OWNER_CATALOG_RATE_LIMIT", 429)
+                self._catalog_at = now
+            report = openai_model_inventory.collect_inventory(check_api=True)
+            rows = report["models"]
+            selected = [row for row in rows if row["official_catalog_documented"]
+                        or row["configured_in_gateway_allowlist"]]
+            # Only publish known/configured model rows to keep the response bounded;
+            # count all listed IDs without exposing unrelated private model names.
+            return {**report, "models": selected,
+                    "listed_model_count": sum(row["listed_in_connected_api_project"] is True for row in rows)
+                    if report["catalog_result"] == "READ_ONLY_GET_SUCCEEDED_NOT_LIVE_VERIFIED" else None,
+                    "catalog_scope": "DOCUMENTED_AND_CONFIGURED_MODELS_ONLY"}
         if path == PREFIX + "models":
             if data:
                 raise Denied("MODEL_FIELDS_DENIED")
@@ -790,7 +811,7 @@ def handler_for(gateway):
                     return self.handle_play_rtdn()
                 if self.path in (email_otp.REQUEST_PATH, email_otp.VERIFY_PATH):
                     return self.handle_otp()
-                if self.path not in {PREFIX + p for p in ("chat", "models", "history", "memory", "workers", "tasks", "tasks/status", "tasks/cancel", "tasks/approve", "play/account", "play/verify")}:
+                if self.path not in {PREFIX + p for p in ("chat", "models", "models/catalog", "history", "memory", "workers", "tasks", "tasks/status", "tasks/cancel", "tasks/approve", "play/account", "play/verify")}:
                     raise Denied("ROUTE_NOT_FOUND", 404)
                 if self.headers.get("Transfer-Encoding") or len(self.headers.get_all("Content-Length", [])) != 1:
                     raise Denied("BODY_LENGTH_REQUIRED", 411)

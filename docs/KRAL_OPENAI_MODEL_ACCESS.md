@@ -56,6 +56,16 @@ errors, never prints a key, and **never** invokes Responses, sends prompts,
 creates an API key or changes the environment. It has no access to the
 current user's phone or an unconnected OpenAI Platform project.
 
+## Signed owner read-only catalog route
+`POST /api/v1/owner/models/catalog` with an empty JSON object uses the existing
+dual-P256 owner/device signature and nonce verification. It performs only GET
+/v1/models, with the configured server-side key and project header. One catalog
+request per minute per gateway process is allowed. The reply includes only
+documented or configured model rows, plus the count of listed IDs. It never
+probes Responses or changes model settings. The existing /models route keeps
+its separate billable-probe contract. This source change alone is not a
+deployment or live entitlement result.
+
 ## Preserved agent and worker evidence
 
 - 12 Copilot role files in `.github/agents/` (current integration branch).
