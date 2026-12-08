@@ -11,7 +11,7 @@ import json
 import re
 import time
 
-from . import worker_fleet
+from . import worker_fleet, task_stop
 
 MAX_LOGICAL_SLOTS = 50
 MAX_PARALLEL = 4
@@ -83,19 +83,28 @@ def _execute(gateway, job):
 
 def run_batch(gateway, payload):
     tasks, parallel = validate(payload)  # Whole-batch validation before any work.
+    generation = task_stop.admit_dispatch(gateway.store)
     canonical = json.dumps(tasks, sort_keys=True, ensure_ascii=False,
                            separators=(",", ":"), allow_nan=False).encode("utf-8")
     digest = hashlib.sha256(canonical).hexdigest()
+    def admitted_execute(job):
+        try:
+            task_stop.admit_dispatch(gateway.store, generation)
+        except task_stop.TaskControlError as exc:
+            return {"id": job["id"], "status": "BLOCKED_TASK_CONTROL", "error": exc.code}
+        return _execute(gateway, job)
+
     def bounded_execute(job):
         slots = getattr(gateway, "execution_slots", None)
         if slots is None:
-            return _execute(gateway, job)
+            return admitted_execute(job)
         with slots:
-            return _execute(gateway, job)
+            return admitted_execute(job)
 
     with ThreadPoolExecutor(max_workers=min(parallel, len(tasks))) as pool:
         results = list(pool.map(bounded_execute, tasks))
     fleet = [r for r in results if "role" in r]
+    control_blocked = sum(r["status"] == "BLOCKED_TASK_CONTROL" for r in results)
     return {
         "fleet_completed": sum(r["status"] == "COMPLETED_LOCAL_READ" for r in fleet),
         "fleet_not_configured": sum(r["status"] == "NOT_CONFIGURED" for r in fleet),
@@ -103,7 +112,8 @@ def run_batch(gateway, payload):
         "mode": "SIGNED_OWNER_READ_ONLY_LOCAL",
         "task_sha256": digest,
         "logical_worker_slots": MAX_LOGICAL_SLOTS,
-        "executed_tasks": len(results),
+        "executed_tasks": len(results) - control_blocked,
+        "control_blocked_tasks": control_blocked,
         "parallel_limit": parallel,
         "provider_calls": 0,
         "external_actions": 0,

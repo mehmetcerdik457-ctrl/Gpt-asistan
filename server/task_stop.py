@@ -1,6 +1,6 @@
 """Persistent task-dispatch stop, using the task store's SQLite transaction.
 
-This controls task submissions and dispatch admissions only. A provider call
+This controls gateway dispatch admissions and task cancellation. A provider call
 already admitted before the stop may still run; never claim remote cancellation.
 Call mutators within a BEGIN IMMEDIATE transaction on the existing task DB.
 """
@@ -46,6 +46,26 @@ def require_running(db):
         raise TaskControlError('TASK_EMERGENCY_STOP')
 
 
+def admit_dispatch(store, expected_generation=None):
+    """Serialize admission with stop/resume; reject work from an older generation.
+
+    A call admitted before stop may still finish. This does not cancel a provider.
+    """
+    try:
+        with closing(store.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            current = status(db)
+            if current['stopped']:
+                raise TaskControlError('TASK_EMERGENCY_STOP')
+            generation = current['generation']
+            if expected_generation is not None and (
+                    type(expected_generation) is not int or expected_generation != generation):
+                raise TaskControlError('TASK_DISPATCH_GENERATION_CHANGED')
+            return generation
+    except sqlite3.Error:
+        raise TaskControlError('TASK_CONTROL_UNAVAILABLE') from None
+
+
 def stop(db):
     current = status(db)
     generation = current['generation'] + 1
@@ -67,7 +87,7 @@ def resume(db, expected_generation):
 
 
 def control_request(store, action, data, *, authenticated_owner_id, expected_owner_id):
-    """Execute a task-only control command after the HTTP signature gate.
+    """Execute a dispatch control command after the HTTP signature gate.
 
     The identity must be supplied by the authenticated transport, never JSON.
     No provider call, task replay, or remote cancellation occurs here.
@@ -94,7 +114,7 @@ def control_request(store, action, data, *, authenticated_owner_id, expected_own
                 result = stop(db) if action == 'stop' else resume(db, data['expected_generation'])
     except sqlite3.Error:
         raise TaskControlError('TASK_CONTROL_UNAVAILABLE') from None
-    return {'scope': 'task_dispatch_only', **result}
+    return {'scope': 'gateway_dispatch_admission', **result}
 
 
 def main():
@@ -117,7 +137,7 @@ def main():
             else:
                 db.execute('BEGIN IMMEDIATE')
                 result = stop(db) if args.action == 'stop' else resume(db, args.expected_generation)
-        print(json.dumps({'scope': 'task_dispatch_only', **result}))
+        print(json.dumps({'scope': 'gateway_dispatch_admission', **result}))
         return 0
     except (TaskControlError, sqlite3.Error, OSError) as exc:
         print(json.dumps({'error': exc.code if isinstance(exc, TaskControlError) else 'TASK_CONTROL_UNAVAILABLE'}))

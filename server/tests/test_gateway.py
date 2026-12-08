@@ -127,7 +127,7 @@ class GatewayHttpTests(unittest.TestCase):
 
     def test_signed_task_control_stop_and_resume(self):
         self.assertEqual(self.post("tasks/control/status", {}),
-                         (200, {"scope": "task_dispatch_only", "stopped": False, "generation": 0}))
+                         (200, {"contract": g.CONTRACT, "scope": "gateway_dispatch_admission", "stopped": False, "generation": 0}))
         status, stopped = self.post("tasks/control/stop", {})
         self.assertEqual((status, stopped["stopped"], stopped["generation"]), (200, True, 1))
         status, resumed = self.post("tasks/control/resume", {"expected_generation": 1})
@@ -164,6 +164,34 @@ class GatewayHttpTests(unittest.TestCase):
         self.assertEqual((code, error["error"]), (400, "TASK_CONTROL_FIELDS_DENIED"))
         self.assertEqual(self.post("tasks/control/status", {})[1], second)
         self.assertEqual(self.provider.calls, [])
+
+    def test_stop_blocks_new_chat_probe_and_worker_dispatch(self):
+        model = self.verify_model()
+        calls_before = list(self.provider.calls)
+        self.assertEqual(self.post("tasks/control/stop", {})[0], 200)
+        for route, data in (
+                ("chat", {"message": "blocked", "model": model}),
+                ("models", {}),
+                ("workers", {"tasks": [{"id": "W01", "kind": "status", "args": {}}], "max_parallel": 1})):
+            with self.subTest(route=route):
+                code, body = self.post(route, data)
+                self.assertEqual((code, body["error"]), (503, "TASK_EMERGENCY_STOP"))
+        self.assertEqual(self.provider.calls, calls_before)
+        self.assertEqual(self.post("history", {})[0], 200)
+        self.assertEqual(self.post("tasks/control/resume", {"expected_generation": 1})[0], 200)
+        self.assertEqual(self.post("chat", {"message": "new request", "model": model})[0], 200)
+
+    def test_stop_resume_during_chat_preparation_blocks_old_request(self):
+        model = self.verify_model()
+        calls_before = list(self.provider.calls)
+        def recall(*args, **kwargs):
+            self.assertEqual(self.post("tasks/control/stop", {})[0], 200)
+            self.assertEqual(self.post("tasks/control/resume", {"expected_generation": 1})[0], 200)
+            return [{"text": "synthetic memory"}]
+        with patch.object(self.gateway.store, "recall", side_effect=recall):
+            code, body = self.post("chat", {"message": "waiting", "model": model, "include_memory": True})
+        self.assertEqual((code, body["error"]), (503, "TASK_DISPATCH_GENERATION_CHANGED"))
+        self.assertEqual(self.provider.calls, calls_before)
 
     def test_signed_live_probe_contract_and_actual_id(self):
         actual = self.verify_model()

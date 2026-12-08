@@ -35,12 +35,12 @@ class TaskControlRequestTests(unittest.TestCase):
 
     def test_status_stop_resume(self):
         self.assertEqual(self.command('status', {}),
-                         {'scope': 'task_dispatch_only', 'stopped': False, 'generation': 0})
+                         {'scope': 'gateway_dispatch_admission', 'stopped': False, 'generation': 0})
         stopped = self.command('stop', {})
         self.assertTrue(stopped['stopped'])
         self.assertEqual(self.command('status', {}), stopped)
         self.assertEqual(self.command('resume', {'expected_generation': 1}),
-                         {'scope': 'task_dispatch_only', 'stopped': False, 'generation': 2})
+                         {'scope': 'gateway_dispatch_admission', 'stopped': False, 'generation': 2})
         with closing(self.store.connect()) as db:
             self.assertEqual(db.execute('SELECT status FROM owner_tasks').fetchone()[0], 'cancelled')
 

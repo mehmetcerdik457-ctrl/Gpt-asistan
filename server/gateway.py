@@ -426,7 +426,14 @@ class Gateway:
         self.execution_slots = threading.BoundedSemaphore(4)
         self.tasks = task_runtime.TaskManager(store, self.provider, self.execution_slots)
 
+    def _dispatch_generation(self, expected=None):
+        try:
+            return task_runtime.task_stop.admit_dispatch(self.store, expected)
+        except task_runtime.task_stop.TaskControlError as exc:
+            raise Denied(exc.code, 503) from None
+
     def verified_models(self, *, deadline=None):
+        generation = self._dispatch_generation()
         local_deadline = time.monotonic() + CHAT_PREPARATION_BUDGET
         deadline = min(deadline, local_deadline) if deadline is not None else local_deadline
         provider = self.provider
@@ -472,6 +479,7 @@ class Gateway:
                     raise Denied("OWNER_REQUEST_BUSY", 429, retryable=True, retry_after_seconds=1)
                 if initial_budget_expired or time.monotonic() >= dispatch_deadline:
                     raise Denied("MODEL_PROBE_TIMEOUT", 503, retryable=True, retry_after_seconds=1)
+                self._dispatch_generation(generation)
                 text, actual, elapsed = provider.reply(candidate, "Yalnızca Merhaba yaz.", probe=True)
                 if not text.strip() or not MODEL_ID.fullmatch(actual):
                     raise Denied("PROVIDER_RESPONSE_INVALID", 502)
@@ -492,6 +500,7 @@ class Gateway:
                         verified[actual] = (row, candidate)
                     if error is not None:
                         errors.append(error)
+            self._dispatch_generation(generation)
             still_configured = provider is self.provider and provider.configured()
             current_candidates = tuple(provider.candidates()) if still_configured else ()
             with self.lock:
@@ -526,6 +535,7 @@ class Gateway:
                 "errors": [dict(error) for error in self.probe_errors]}
 
     def chat(self, data, *, deadline=None):
+        generation = self._dispatch_generation()
         local_deadline = time.monotonic() + CHAT_PREPARATION_BUDGET
         deadline = min(deadline, local_deadline) if deadline is not None else local_deadline
         if set(data) - {"message", "model", "include_memory", "idempotency_key",
@@ -587,6 +597,7 @@ class Gateway:
             if time.monotonic() >= deadline:
                 raise Denied("CHAT_PREPARATION_TIMEOUT", 503, retryable=True, retry_after_seconds=1)
             reply_with_metadata = getattr(self.provider, "reply_with_metadata", None)
+            self._dispatch_generation(generation)
             provider_attempted = True
             if callable(reply_with_metadata):
                 answer, actual, elapsed, provider_meta = reply_with_metadata(
@@ -767,6 +778,8 @@ class Gateway:
         if path == PREFIX + "workers":
             try:
                 return owner_workers.run_batch(self, data)
+            except task_runtime.task_stop.TaskControlError as exc:
+                raise Denied(exc.code, 503) from None
             except (ValueError, TypeError):
                 raise Denied("WORKER_REQUEST_DENIED", 400) from None
         if path == PREFIX + "models/catalog":
