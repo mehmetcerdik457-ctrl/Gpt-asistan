@@ -16,6 +16,8 @@ import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
+from . import task_stop
+
 MAX_ACTIVE_TASKS = 50
 MAX_TASK_WORKERS = 4
 TASK_ID = re.compile(r"[a-f0-9]{32}\Z")
@@ -72,6 +74,8 @@ class TaskManager:
         self._pending_failures = {}
         self.pool = ThreadPoolExecutor(max_workers=MAX_TASK_WORKERS, thread_name_prefix="kral-task")
         with self.store.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            task_stop.initialize(db)
             db.execute("""
                 CREATE TABLE IF NOT EXISTS owner_tasks (
                     task_id TEXT PRIMARY KEY,
@@ -185,6 +189,7 @@ class TaskManager:
                     # A client key may collide with a legacy UUID. That row
                     # has no matching reservation and cannot be adopted safely.
                     raise TaskIdempotencyConflict("TASK_IDEMPOTENCY_KEY_CONFLICT")
+            task_stop.require_running(db)
             active = db.execute(
                 "SELECT COUNT(*) FROM owner_tasks WHERE status IN ('queued','running','awaiting_approval')"
             ).fetchone()[0]
@@ -238,6 +243,7 @@ class TaskManager:
                     db.execute("UPDATE owner_tasks SET status='cancelled', updated_at=? WHERE task_id=? AND status='queued'",
                                (int(time.time()), task_id))
                     return
+                task_stop.require_running(db)
                 db.execute("UPDATE owner_tasks SET status='running', updated_at=? WHERE task_id=?",
                            (int(time.time()), task_id))
             role_prompt = (
@@ -261,6 +267,9 @@ class TaskManager:
                             (int(time.time()), task_id)
                         )
                         return
+                    # Dispatch admission is serialized with the stop transaction.
+                    # Already admitted synchronous calls may still finish upstream.
+                    task_stop.require_running(db)
                 if hasattr(self.provider, "reply_with_metadata"):
                     answer, actual, _elapsed, provider_meta = self.provider.reply_with_metadata(
                         candidate, role_prompt,

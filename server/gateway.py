@@ -718,6 +718,8 @@ class Gateway:
                 raise Denied(str(exc), 503) from None
             except ValueError as exc:
                 raise Denied(str(exc), 400) from None
+            except task_runtime.task_stop.TaskControlError as exc:
+                raise Denied(exc.code, 503) from None
             except RuntimeError as exc:
                 raise Denied(str(exc), 429) from None
         if path == PREFIX + "tasks/status":
