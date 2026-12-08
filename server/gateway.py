@@ -27,6 +27,10 @@ from .play_rtdn import ENDPOINT as RTDN_PATH, RtdnDenied, RtdnRetry
 from . import email_otp, kral_memory, idempotency, owner_workers, task_runtime, openai_config, openai_model_inventory
 
 CONTRACT = "OMEGA-OWNER-API-V1"
+# CORS health exposure is opt-in and accepts one exact serialized HTTPS origin.
+PANEL_HEALTH_ORIGIN_RE = re.compile(
+    r"https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}"
+)
 PREFIX = "/api/v1/owner/"
 MAX_BODY = 65536
 MAX_RESPONSE = 262144
@@ -796,7 +800,12 @@ class Gateway:
         raise Denied("ROUTE_NOT_FOUND", 404)
 
 
-def handler_for(gateway):
+def handler_for(gateway, *, panel_health_origin=None):
+    allow_origin = (
+        panel_health_origin if isinstance(panel_health_origin, str)
+        and len(panel_health_origin) <= 261
+        and PANEL_HEALTH_ORIGIN_RE.fullmatch(panel_health_origin) else None
+    )
     class Handler(BaseHTTPRequestHandler):
         server_version = "KralGateway/1.0"
         sys_version = ""
@@ -809,20 +818,24 @@ def handler_for(gateway):
             # Default HTTP logging may include request paths; no user input logged.
             pass
 
-        def send_json(self, status, data):
+        def send_json(self, status, data, *, panel_health=False):
             body = json_bytes({"contract": CONTRACT, **data})
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
+            if panel_health:
+                self.send_header("Vary", "Origin")
+                if allow_origin and self.headers.get_all("Origin") == [allow_origin]:
+                    self.send_header("Access-Control-Allow-Origin", allow_origin)
             self.end_headers()
             self.wfile.write(body)
 
         def do_GET(self):
             if self.path == "/api/health":
                 self.send_json(200, {"status": "ok", "provider_verified": False,
-                                     "authentication": "dual-p256-request-signature"})
+                                     "authentication": "dual-p256-request-signature"}, panel_health=True)
             else:
                 self.send_json(404, {"error": "ROUTE_NOT_FOUND"})
 
@@ -977,7 +990,8 @@ def main():
     store = Store(os.environ["OMEGA_DATA_DB"])
     address = (os.getenv("KRAL_BIND", "127.0.0.1"), int(os.getenv("PORT", "8080")))
     server = ThreadingHTTPServer(address, handler_for(Gateway(
-        store, provider=configured_provider(), play_boundary=play.play_boundary, rtdn_processor=play.rtdn_processor)))
+        store, provider=configured_provider(), play_boundary=play.play_boundary, rtdn_processor=play.rtdn_processor),
+        panel_health_origin=os.getenv("KRAL_PANEL_HEALTH_ORIGIN")))
     print("KRAL gateway started; HTTPS termination and enrolled owner/device keys are required.", flush=True)
     server.serve_forever()
 
