@@ -218,6 +218,108 @@ class OpenAIProvider:
             raise Denied("PROVIDER_RESPONSE_INVALID", 502) from None
 
 
+
+class CometAPIProvider(OpenAIProvider):
+    """Explicit server-only opt-in to CometAPI; never automatically fail over."""
+    name = "cometapi"
+
+    @staticmethod
+    def _key():
+        return os.getenv("COMETAPI_API_KEY", "").strip()
+
+    def configured(self):
+        return bool(self._key())
+
+    def candidates(self):
+        key = self._key()
+        models = tuple(dict.fromkeys(m.strip() for m in
+                       os.getenv("COMETAPI_ALLOWED_MODELS", "").split(",") if m.strip()))
+        if len(models) > 4 or any(not MODEL_ID.fullmatch(m) or m.lower() == "auto"
+                                 or (key and key in m) or openai_config.contains_credential(m)
+                                 for m in models):
+            raise Denied("MODEL_CONFIGURATION_INVALID", 503)
+        return models
+
+    def reply_with_metadata(self, model, message, *, probe=False,
+                            request_metadata=None, client_request_id=None):
+        key = self._key()
+        if not key:
+            raise Denied("PROVIDER_NOT_CONFIGURED", 503)
+        if model not in self.candidates():
+            raise Denied("MODEL_CONFIGURATION_INVALID", 400)
+        if not isinstance(message, str) or key in message or openai_config.contains_credential(message):
+            raise Denied("PROVIDER_TEXT_INVALID", 400)
+        payload = {"model": model, "messages": [{"role": "user", "content": message}],
+                   "max_tokens": 64 if probe else 1024, "stream": False}
+        headers = {"Authorization": "Bearer " + key, "Content-Type": "application/json",
+                   "User-Agent": "kral-owner-gateway/1.0"}
+        # Internal task metadata stays local.
+        if client_request_id is not None:
+            if not isinstance(client_request_id, str) or not re.fullmatch(
+                    r"[A-Za-z0-9_-]{1,160}", client_request_id) or key in client_request_id:
+                raise Denied("PROVIDER_CLIENT_REQUEST_ID_INVALID", 400)
+            headers["X-Client-Request-Id"] = client_request_id
+        req = urllib.request.Request("https://api.cometapi.com/v1/chat/completions",
+                                     data=json_bytes(payload), method="POST", headers=headers)
+        started = time.monotonic()
+        try:
+            with urllib.request.build_opener(NoRedirect()).open(
+                    req, timeout=MODEL_PROBE_TIMEOUT_SECONDS if probe else 30) as response:
+                status = getattr(response, "status", 200)
+                request_id = self._safe_header(getattr(response, "headers", {}) or {},
+                                               "x-request-id", secret=key)
+                if request_id and (not re.fullmatch(r"[A-Za-z0-9_-]{1,160}", request_id)
+                                   or openai_config.contains_credential(request_id)):
+                    request_id = None
+                if status != 200:
+                    raise Denied("PROVIDER_HTTP_FAILURE", 502, provider_http_status=status)
+                raw = response.read(MAX_RESPONSE + 1)
+            if len(raw) > MAX_RESPONSE:
+                raise Denied("PROVIDER_RESPONSE_TOO_LARGE", 502, provider_http_status=200)
+            data = json.loads(raw)
+            if not isinstance(data, dict) or data.get("model") != model:
+                raise Denied("PROVIDER_MODEL_CHANGED", 502, provider_http_status=200)
+            ident = data.get("id")
+            if (not isinstance(ident, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", ident)
+                    or key in ident or openai_config.contains_credential(ident)):
+                raise Denied("PROVIDER_RESPONSE_ID_INVALID", 502, provider_http_status=200)
+            choices = data.get("choices")
+            if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
+                raise Denied("PROVIDER_RESPONSE_INVALID", 502)
+            choice = choices[0]
+            if choice.get("finish_reason") != "stop" or not isinstance(choice.get("message"), dict):
+                raise Denied("PROVIDER_RESPONSE_INCOMPLETE", 502, provider_http_status=200)
+            answer = choice["message"].get("content")
+            if (not isinstance(answer, str) or not answer.strip() or len(answer) > 16000
+                    or key in answer or openai_config.contains_credential(answer)):
+                raise Denied("PROVIDER_TEXT_INVALID", 502, provider_http_status=200)
+            return answer.strip(), model, max(0, round((time.monotonic()-started)*1000)), {
+                "response_id": ident, "request_id": request_id, "http_status": 200,
+                "provider_error_code": None, "retryable": False, "retry_after_seconds": None}
+        except urllib.error.HTTPError as exc:
+            status = exc.code
+            retry_after = self._retry_after(exc.headers or {})
+            exc.close()
+            code = {401:"PROVIDER_AUTH_DENIED",403:"PROVIDER_MODEL_OR_PERMISSION_DENIED",
+                    404:"PROVIDER_MODEL_NOT_AVAILABLE",429:"PROVIDER_QUOTA_OR_RATE_LIMIT"}.get(
+                        status, "PROVIDER_HTTP_FAILURE")
+            raise Denied(code, 502, provider_http_status=status,
+                         retry_after_seconds=retry_after) from None
+        except (urllib.error.URLError, TimeoutError, OSError):
+            raise Denied("PROVIDER_CONNECTION_FAILED", 502) from None
+        except (ValueError, TypeError, KeyError):
+            raise Denied("PROVIDER_RESPONSE_INVALID", 502) from None
+
+
+def configured_provider():
+    selected = os.getenv("KRAL_AI_PROVIDER", "openai").strip()
+    if selected == "openai":
+        return OpenAIProvider()
+    if selected == "cometapi":
+        return CometAPIProvider()
+    raise Denied("PROVIDER_CONFIGURATION_INVALID", 503)
+
+
 class Store:
     def __init__(self, path):
         self.path = Path(path)
@@ -875,7 +977,7 @@ def main():
     store = Store(os.environ["OMEGA_DATA_DB"])
     address = (os.getenv("KRAL_BIND", "127.0.0.1"), int(os.getenv("PORT", "8080")))
     server = ThreadingHTTPServer(address, handler_for(Gateway(
-        store, play_boundary=play.play_boundary, rtdn_processor=play.rtdn_processor)))
+        store, provider=configured_provider(), play_boundary=play.play_boundary, rtdn_processor=play.rtdn_processor)))
     print("KRAL gateway started; HTTPS termination and enrolled owner/device keys are required.", flush=True)
     server.serve_forever()
 
