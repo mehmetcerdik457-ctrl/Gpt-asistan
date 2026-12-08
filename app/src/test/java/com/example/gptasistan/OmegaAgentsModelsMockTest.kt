@@ -14,7 +14,7 @@ class OmegaAgentsModelsMockTest {
             assertTrue(r.systemPrompt.contains("Model önerir"))
         }
     }
-    @Test fun everyCatalogProviderReturnsAnswerFromMockServer() {
+    @Test fun nonOpenAiCatalogProvidersReturnAnswerFromMockServer() {
         val server = java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"))
         val seen = java.util.Collections.synchronizedList(mutableListOf<String>())
         val t = Thread {
@@ -48,7 +48,7 @@ class OmegaAgentsModelsMockTest {
         try {
             val base = "http://127.0.0.1:" + server.localPort
             assertEquals(8, OmegaModelCatalog.providers.size)
-            OmegaModelCatalog.providers.forEach { p ->
+            OmegaModelCatalog.providers.filter { it.id != "openai" }.forEach { p ->
                 val ep = when (p.kind) {
                     OmegaProviderKind.GEMINI -> "$base/v1beta/models"
                     OmegaProviderKind.ANTHROPIC -> "$base/v1/messages"
@@ -60,7 +60,20 @@ class OmegaAgentsModelsMockTest {
             assertTrue(seen.any { it.contains("gemini-3.5-flash:generateContent") })
             assertTrue(seen.any { it.contains("TEST_KEY_xai") })
             assertTrue(seen.any { it.contains("TEST_KEY_anthropic") })
-            assertEquals(8, seen.size)
+            val openai = OmegaModelCatalog.byId("openai")!!
+            try {
+                OmegaMultiModelClient.chat(openai.copy(endpoint = base), "TEST_KEY_openai", "selam", "sys", base)
+                fail("Direct OpenAI transport must be rejected before network")
+            } catch (error: java.io.IOException) {
+                assertEquals("OPENAI_SERVER_GATEWAY_REQUIRED", error.message)
+            }
+            try {
+                OmegaOpenAiClient.chat("TEST_KEY_openai", "selam")
+                fail("Legacy direct OpenAI transport must be rejected")
+            } catch (error: java.io.IOException) {
+                assertEquals("OPENAI_SERVER_GATEWAY_REQUIRED", error.message)
+            }
+            assertEquals(7, seen.size)
         } finally { server.close() }
     }
 }

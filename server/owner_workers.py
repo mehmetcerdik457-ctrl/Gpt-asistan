@@ -11,10 +11,12 @@ import json
 import re
 import time
 
+from . import worker_fleet
+
 MAX_LOGICAL_SLOTS = 50
 MAX_PARALLEL = 4
 _ID = re.compile(r"W(?:0[1-9]|[1-4][0-9]|50)\Z")
-_ALLOWED = {"status", "memory.search", "history.recent", "models.cached"}
+_ALLOWED = {"status", "memory.search", "history.recent", "models.cached", "fleet.run"}
 
 
 def validate(payload):
@@ -36,7 +38,7 @@ def validate(payload):
         used.add(ident)
         if not isinstance(kind, str) or kind not in _ALLOWED or not isinstance(args, dict):
             raise ValueError("WORKER_CAPABILITY_DENIED")
-        if kind in ("status", "models.cached") and args:
+        if kind in ("status", "models.cached", "fleet.run") and args:
             raise ValueError("WORKER_ARGS_DENIED")
         if kind == "history.recent":
             if set(args) != {"limit"} or type(args["limit"]) is not int or not 1 <= args["limit"] <= 5:
@@ -52,6 +54,10 @@ def validate(payload):
 def _execute(gateway, job):
     try:
         kind, args = job["kind"], job["args"]
+        if kind == "fleet.run":
+            if args or not _ID.fullmatch(job["id"]):
+                return {"id": job["id"], "status": "DENIED"}
+            return worker_fleet.run_role(gateway, job["id"])
         if kind == "status":
             answer = {"scope": "local-owner-reads", "external_execution": False}
         elif kind == "memory.search":
@@ -89,7 +95,11 @@ def run_batch(gateway, payload):
 
     with ThreadPoolExecutor(max_workers=min(parallel, len(tasks))) as pool:
         results = list(pool.map(bounded_execute, tasks))
+    fleet = [r for r in results if "role" in r]
     return {
+        "fleet_completed": sum(r["status"] == "COMPLETED_LOCAL_READ" for r in fleet),
+        "fleet_not_configured": sum(r["status"] == "NOT_CONFIGURED" for r in fleet),
+        "fleet_blocked": sum(r["status"] == "BLOCKED_LOCAL_READ" for r in fleet),
         "mode": "SIGNED_OWNER_READ_ONLY_LOCAL",
         "task_sha256": digest,
         "logical_worker_slots": MAX_LOGICAL_SLOTS,

@@ -500,12 +500,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         if (!appUnlocked || !uiReady || storageBlocked) return
         val providers = OmegaModelCatalog.providers
         AlertDialog.Builder(this).setTitle("API anahtarı / yerel model")
-            .setItems(providers.map { it.title + if (it.requiresSecret) " · API anahtarı" else " · yerel uç nokta" }.toTypedArray()) { _, index ->
+            .setItems(providers.map { it.title + if (it.id == "openai") " · API anahtarı sunucuda" else if (it.requiresSecret) " · API anahtarı" else " · yerel uç nokta" }.toTypedArray()) { _, index ->
                 showOmegaProviderSetup(providers[index])
             }.setNegativeButton("Kapat", null).showProtected()
     }
 
     private fun showOmegaProviderSetup(provider: OmegaModelProvider) {
+        if (!appUnlocked || !foreground || !uiReady || storageBlocked) return
+        if (provider.id == "openai") {
+            configureModel()
+            return
+        }
         val keyInput = EditText(this).apply {
             hint = if (provider.requiresSecret) "Sağlayıcı API anahtarı" else "Opsiyonel yerel sunucu token'ı"
             isSingleLine = true
@@ -554,10 +559,21 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }.setNegativeButton("İptal", null).showProtected()
     }
 
+    private fun verifiedOpenAiModel(): String? {
+        if (!appUnlocked || !foreground || storageBlocked) return null
+        val endpoint = prefs.getString("endpoint", "").orEmpty()
+        val owner = prefs.getString("owner_id", "").orEmpty()
+        val model = prefs.getString("model", "").orEmpty()
+        if (!OwnerGateway.validBase(endpoint)) return null
+        return OwnerGateway.verifiedModels(endpoint, owner)
+            .singleOrNull { it.id == model && it.provider == "openai" }?.id
+    }
+
     private fun omegaModelEntries(): List<OmegaModelEntry> = OmegaModelListProvider.list(
         hasKey = { p -> runCatching { !OmegaSecretVault.read(this, "omega_${p.id}_api_key").isNullOrBlank() }.getOrDefault(false) },
         hasEndpoint = { p -> !prefs.getString("omega_endpoint_${p.id}", "").isNullOrBlank() },
-        modelOverride = { p -> prefs.getString("omega_model_${p.id}", "") }
+        modelOverride = { p -> prefs.getString("omega_model_${p.id}", "") },
+        verifiedOpenAiModel = verifiedOpenAiModel()
     )
     private fun refreshModelSummary() {
         if (!::selectedModelLabel.isInitialized) return
@@ -574,6 +590,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val base = OmegaModelCatalog.byId(prefs.getString("omega_provider", "openai")) ?: run {
             notice("Önce bir sağlayıcı seç (Otomatik Mod için model kimliği sağlayıcı bazlıdır)."); return
         }
+        if (base.id == "openai") { configureModel(); return }
         val input = android.widget.EditText(this).apply { setText(effectiveProvider(base).modelId); isSingleLine = true }
         AlertDialog.Builder(this).setTitle(base.title + " model kimliği")
             .setMessage("Varsayılan: " + base.modelId + ". Boş bırakıp kaydedersen varsayılana döner.")
@@ -605,6 +622,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     val selected = providers[index - 1]
                     prefs.edit { putString("omega_provider", selected.id) }
                     refreshModelSummary()
+                    if (selected.id == "openai") {
+                        notice(if (verifiedOpenAiModel() != null) "OpenAI imzalı sunucu üzerinden seçildi." else "OpenAI için imzalı sahip sunucusunu doğrula. API anahtarı telefona girilmez.")
+                        return@setItems
+                    }
                     val hasKey = !selected.requiresSecret || runCatching {
                         !OmegaSecretVault.read(this, "omega_${selected.id}_api_key").isNullOrBlank()
                     }.getOrDefault(false)
@@ -1095,6 +1116,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val selectedId = prefs.getString("omega_provider", "openai").orEmpty()
         val providerBase = if (selectedId == "auto") {
             val configured = OmegaModelCatalog.providers.filter { candidate ->
+                if (candidate.id == "openai") return@filter verifiedOpenAiModel() != null
                 val keyReady = !candidate.requiresSecret || runCatching {
                     !OmegaSecretVault.read(this, "omega_${candidate.id}_api_key").isNullOrBlank()
                 }.getOrDefault(false)
@@ -1110,6 +1132,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             connectionStatus.text = route.reason
             route.provider
         } else OmegaModelCatalog.byId(selectedId)
+        if (providerBase?.id == "openai") return sendSignedOpenAiChat(raw)
         val provider = providerBase?.let { effectiveProvider(it) }
         if (provider == null) {
             connectionStatus.text = "Model sağlayıcısı seçilmedi."
@@ -1164,6 +1187,33 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             connectionStatus.text = getString(R.string.status_record_write_failed)
             false
         }
+    }
+
+    private fun sendSignedOpenAiChat(raw: String): Boolean {
+        if (!appUnlocked || !foreground || !uiReady || storageBlocked || session.state.value?.busy == true) return false
+        val command = KralCore.parse(raw) as? KralCommand.Chat ?: return false
+        val endpoint = prefs.getString("endpoint", "").orEmpty()
+        val owner = prefs.getString("owner_id", "").orEmpty()
+        val model = verifiedOpenAiModel()
+        if (model == null || OwnerExecutionPolicy.decide(command,
+                OwnerExecutionContext(appUnlocked, !storageBlocked, true)) !=
+            OwnerExecutionDecision.ALLOW_SIGNED_REMOTE_ATTEMPT) {
+            connectionStatus.text = getString(R.string.status_remote_model_not_verified)
+            return false
+        }
+        unlock {
+            if (!foreground || !uiReady || storageBlocked ||
+                prefs.getString("endpoint", "") != endpoint ||
+                prefs.getString("owner_id", "") != owner ||
+                verifiedOpenAiModel() != model ||
+                OwnerExecutionPolicy.decide(command, OwnerExecutionContext(appUnlocked, !storageBlocked, true)) !=
+                OwnerExecutionDecision.ALLOW_SIGNED_REMOTE_ATTEMPT) {
+                session.resetConnectionStatus("Model doğrulamasının süresi doldu; bağlantıyı yenile.")
+            } else if (session.send(endpoint, model, command.value) && input.text.toString().trim() == raw) {
+                input.text.clear()
+            }
+        }
+        return false
     }
 
     private fun handle(raw: String): Boolean {
@@ -1273,8 +1323,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun configureModel() {
-        if (session.state.value?.busy == true) return
-        if (prefs.getString("endpoint", "").isNullOrBlank()) { showOmegaModelMenu(); return }
+        if (!appUnlocked || !foreground || !uiReady || storageBlocked || session.state.value?.busy == true) return
         val fields = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 16, 24, 0) }
         val endpoint = EditText(this).apply {
             hint = "https://sana-ait-sunucu.example"
@@ -1286,7 +1335,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         fields.addView(endpoint); fields.addView(owner)
         AlertDialog.Builder(this).setTitle("Doğrulanmış modeller")
-            .setMessage("Sana ait HTTPS sunucusu sahip ve cihaz imzanı doğrular. Yalnız canlı yanıtla doğrulanan modeller listelenir. Geçmiş ve hafıza otomatik gönderilmez.")
+            .setMessage("Sana ait HTTPS sunucusu sahip ve cihaz imzanı doğrular. Yalnız canlı yanıtla doğrulanan modeller listelenir. Geçmiş ve hafıza otomatik gönderilmez. Bağlantıyı doğrula işlemi sağlayıcıda ücretli model denemesi yapabilir.")
             .setView(fields)
             .setNeutralButton("Tüm modeller") { _, _ -> showOmegaModelMenu() }
             .setPositiveButton("Bağlantıyı doğrula") { _, _ ->
@@ -1350,6 +1399,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                             val selected = models[index]
                             if (appUnlocked && OwnerGateway.verifiedModels(base, identity).any { it == selected }) {
                                 prefs.edit { putString("model", selected.id) }
+                                refreshModelSummary()
                                 session.resetConnectionStatus("Doğrulanmış model: ${selected.provider} / ${selected.id}")
                             } else session.resetConnectionStatus("Model doğrulamasının süresi doldu; bağlantıyı yenile.")
                         }.setNegativeButton("Vazgeç", null).showProtected()

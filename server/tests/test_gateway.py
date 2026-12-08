@@ -152,6 +152,43 @@ class GatewayHttpTests(unittest.TestCase):
         self.assertEqual((status, data["error"]), (400, "CLIENT_REQUEST_ID_INVALID"))
         self.assertEqual(len(self.provider.calls), calls_before)
 
+    def test_signed_readonly_catalog_and_rate_limit(self):
+        import io
+        from unittest.mock import Mock
+        response = io.BytesIO(g.json_bytes({"object": "list", "data": [
+            {"id": "gpt-6.2-astra"}, {"id": "private-model-example"}]}))
+        response.status = 200
+        transport = Mock()
+        transport.open.return_value = response
+        from server import openai_model_inventory as inv
+        real_collect = inv.collect_inventory
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "synthetic-catalog-key",
+                                      "OPENAI_PROJECT_ID": "proj_synthetic",
+                                      "OPENAI_ALLOWED_MODELS": "gpt-6.2-astra"}), patch(
+                "server.openai_model_inventory.collect_inventory",
+                side_effect=lambda **kw: real_collect(opener=transport, **kw)):
+            status, body = self.post("models/catalog", {},
+                                     headers={"Content-Type": "application/json"})
+            self.assertEqual(status, 403)
+            status, body = self.post("models/catalog", {"unexpected": True})
+            self.assertEqual(status, 400)
+            transport.open.assert_not_called()
+            status, body = self.post("models/catalog", {})
+            self.assertEqual(status, 200)
+            self.assertEqual(body["catalog_result"], "READ_ONLY_GET_SUCCEEDED_NOT_LIVE_VERIFIED")
+            self.assertEqual(body["listed_model_count"], 2)
+            self.assertEqual(body["live_responses_calls_made"], 0)
+            self.assertNotIn("private-model-example", json.dumps(body))
+            self.assertNotIn("synthetic-catalog-key", json.dumps(body))
+            request = transport.open.call_args.args[0]
+            self.assertEqual(request.get_method(), "GET")
+            self.assertEqual(request.full_url, "https://api.openai.com/v1/models")
+            self.assertEqual(request.get_header("Openai-project"), "proj_synthetic")
+            status, body = self.post("models/catalog", {})
+            self.assertEqual((status, body["error"]), (429, "OWNER_CATALOG_RATE_LIMIT"))
+            transport.open.assert_called_once()
+            self.assertEqual(self.provider.calls, [])
+
     def test_no_provider_calls_without_auth(self):
         status, _ = self.post("models", {}, headers={"Content-Type": "application/json"})
         self.assertEqual(status, 403)

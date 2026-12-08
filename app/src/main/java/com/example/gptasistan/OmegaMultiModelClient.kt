@@ -9,6 +9,7 @@ import java.net.URL
 /** Provider-specific HTTPS adapters. Secrets are passed from Android Keystore and never logged. */
 object OmegaMultiModelClient {
     fun chat(provider: OmegaModelProvider, apiKey: String?, prompt: String, systemPrompt: String, customEndpoint: String? = null): String {
+        if (provider.id == "openai") throw IOException("OPENAI_SERVER_GATEWAY_REQUIRED")
         require(prompt.isNotBlank() && prompt.length <= 16000)
         if (provider.requiresSecret) require(!apiKey.isNullOrBlank() && apiKey.length <= 4096)
         val endpoint = customEndpoint?.trim()?.takeIf { it.isNotBlank() } ?: provider.endpoint
