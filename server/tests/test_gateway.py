@@ -125,6 +125,46 @@ class GatewayHttpTests(unittest.TestCase):
         self.assertEqual(data["models"][0]["id"], self.provider.actual)
         return data["models"][0]["id"]
 
+    def test_signed_task_control_stop_and_resume(self):
+        self.assertEqual(self.post("tasks/control/status", {}),
+                         (200, {"scope": "task_dispatch_only", "stopped": False, "generation": 0}))
+        status, stopped = self.post("tasks/control/stop", {})
+        self.assertEqual((status, stopped["stopped"], stopped["generation"]), (200, True, 1))
+        status, resumed = self.post("tasks/control/resume", {"expected_generation": 1})
+        self.assertEqual((status, resumed["stopped"], resumed["generation"]), (200, False, 2))
+        self.assertEqual(self.provider.calls, [])
+
+    def test_unsigned_or_wrong_identity_cannot_stop_tasks(self):
+        code, _ = self.post("tasks/control/stop", {}, headers={"Content-Type": "application/json"})
+        self.assertEqual(code, 403)
+        code, _ = self.post("tasks/control/stop", {}, owner="not-owner")
+        self.assertEqual(code, 403)
+        self.assertFalse(self.post("tasks/control/status", {})[1]["stopped"])
+
+    def test_task_control_replay_cannot_increment_generation(self):
+        raw = g.json_bytes({})
+        headers = self.signed(g.PREFIX + "tasks/control/stop", raw)
+        self.assertEqual(self.post("tasks/control/stop", raw, headers=headers)[0], 200)
+        code, error = self.post("tasks/control/stop", raw, headers=headers)
+        self.assertEqual((code, error["error"]), (403, "OWNER_AUTH_REPLAY_OR_STORAGE_DENIED"))
+        self.assertEqual(self.post("tasks/control/status", {})[1]["generation"], 1)
+
+    def test_task_control_path_tampering_is_denied(self):
+        raw = g.json_bytes({})
+        headers = self.signed(g.PREFIX + "tasks/control/status", raw)
+        self.assertEqual(self.post("tasks/control/stop", raw, headers=headers)[0], 403)
+        self.assertFalse(self.post("tasks/control/status", {})[1]["stopped"])
+
+    def test_task_control_stale_resume_and_extra_fields(self):
+        first = self.post("tasks/control/stop", {})[1]
+        second = self.post("tasks/control/stop", {})[1]
+        code, error = self.post("tasks/control/resume", {"expected_generation": first["generation"]})
+        self.assertEqual((code, error["error"]), (409, "TASK_CONTROL_GENERATION_CONFLICT"))
+        code, error = self.post("tasks/control/resume", {"expected_generation": second["generation"], "force": True})
+        self.assertEqual((code, error["error"]), (400, "TASK_CONTROL_FIELDS_DENIED"))
+        self.assertEqual(self.post("tasks/control/status", {})[1], second)
+        self.assertEqual(self.provider.calls, [])
+
     def test_signed_live_probe_contract_and_actual_id(self):
         actual = self.verify_model()
         self.assertNotEqual(actual, self.provider.candidates()[0])

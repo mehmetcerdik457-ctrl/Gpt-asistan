@@ -66,6 +66,37 @@ def resume(db, expected_generation):
     return status(db)
 
 
+def control_request(store, action, data, *, authenticated_owner_id, expected_owner_id):
+    """Execute a task-only control command after the HTTP signature gate.
+
+    The identity must be supplied by the authenticated transport, never JSON.
+    No provider call, task replay, or remote cancellation occurs here.
+    """
+    if (not isinstance(expected_owner_id, str) or not expected_owner_id
+            or not isinstance(authenticated_owner_id, str)
+            or authenticated_owner_id != expected_owner_id):
+        raise TaskControlError('TASK_CONTROL_AUTH_REQUIRED')
+    if not isinstance(data, dict) or action not in ('status', 'stop', 'resume'):
+        raise TaskControlError('TASK_CONTROL_FIELDS_DENIED')
+    if action == 'resume':
+        if (set(data) != {'expected_generation'}
+                or type(data['expected_generation']) is not int
+                or data['expected_generation'] < 0):
+            raise TaskControlError('TASK_CONTROL_FIELDS_DENIED')
+    elif data:
+        raise TaskControlError('TASK_CONTROL_FIELDS_DENIED')
+    try:
+        with closing(store.connect()) as db, db:
+            if action == 'status':
+                result = status(db)
+            else:
+                db.execute('BEGIN IMMEDIATE')
+                result = stop(db) if action == 'stop' else resume(db, data['expected_generation'])
+    except sqlite3.Error:
+        raise TaskControlError('TASK_CONTROL_UNAVAILABLE') from None
+    return {'scope': 'task_dispatch_only', **result}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--db', required=True, help='Existing authorized task database, absolute path')

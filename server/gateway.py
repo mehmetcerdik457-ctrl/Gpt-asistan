@@ -663,6 +663,18 @@ class Gateway:
                     raise Denied("PLAY_PURCHASE_INVALID", 400) from None
                 raise Denied("PLAY_VERIFICATION_UNAVAILABLE", 503) from None
             return {"entitled": entitled, "verified_by": "server_google_play" if entitled else "denied"}
+        if path in {PREFIX + "tasks/control/" + action for action in ("status", "stop", "resume")}:
+            try:
+                return task_runtime.task_stop.control_request(
+                    self.store, path.rsplit("/", 1)[-1], data,
+                    authenticated_owner_id=authenticated_owner_id,
+                    expected_owner_id=os.getenv("OMEGA_OWNER_ID"),
+                )
+            except task_runtime.task_stop.TaskControlError as exc:
+                status = {"TASK_CONTROL_AUTH_REQUIRED": 403,
+                          "TASK_CONTROL_FIELDS_DENIED": 400,
+                          "TASK_CONTROL_GENERATION_CONFLICT": 409}.get(exc.code, 503)
+                raise Denied(exc.code, status) from None
         if path == PREFIX + "tasks":
             if set(data) - {"input", "model", "expert", "tools", "requires_approval",
                             "idempotency_key", "client_request_id"}:
@@ -928,7 +940,7 @@ def handler_for(gateway, *, panel_health_origin=None):
                     return self.handle_play_rtdn()
                 if self.path in (email_otp.REQUEST_PATH, email_otp.VERIFY_PATH):
                     return self.handle_otp()
-                if self.path not in {PREFIX + p for p in ("chat", "models", "models/catalog", "history", "memory", "workers", "tasks", "tasks/status", "tasks/cancel", "tasks/approve", "play/account", "play/verify")}:
+                if self.path not in {PREFIX + p for p in ("chat", "models", "models/catalog", "history", "memory", "workers", "tasks", "tasks/status", "tasks/cancel", "tasks/approve", "tasks/control/status", "tasks/control/stop", "tasks/control/resume", "play/account", "play/verify")}:
                     raise Denied("ROUTE_NOT_FOUND", 404)
                 if self.headers.get("Transfer-Encoding") or len(self.headers.get_all("Content-Length", [])) != 1:
                     raise Denied("BODY_LENGTH_REQUIRED", 411)
