@@ -60,3 +60,57 @@ test coverage, not acceptance of the complete requirement.
 Rollback of RUNTIME-RESTART-OUTCOME: revert its commit on the development
 branch; do not reset user data or alter signing identities. The implementation
 does not provide checkpoint/resume, exactly-once external actions or a release.
+
+## 2026-12-08 — Canlı Gateway ve üretim kabulü devam noktası
+
+Önceki kayıtlar tarihsel kanıt olarak yukarıda korunur. Bu turdaki durum
+**DEVAM_EDİYOR**. Aşağıdaki maddeler 8 Aralık icra emrini kapsar;
+yerel test üretim kabulü değildir.
+
+- Başlangıç: [entegrasyon SHA 1422ef2](https://github.com/mehmetcerdik457-ctrl/Gpt-asistan/commit/1422ef2a8b355b8c716c4b12dc0f928d36024af4);
+  [CI](https://github.com/mehmetcerdik457-ctrl/Gpt-asistan/actions/runs/48060858610),
+  [Android CI](https://github.com/mehmetcerdik457-ctrl/Gpt-asistan/actions/runs/48060858633).
+- [#143](https://github.com/mehmetcerdik457-ctrl/Gpt-asistan/pull/143):
+  ortak kaynak. [#145](https://github.com/mehmetcerdik457-ctrl/Gpt-asistan/pull/145):
+  ayrı ORBA Genesis adayı; API 36 kurulumu başarılı, API 30 kurulumu başarısız.
+  [#146](https://github.com/mehmetcerdik457-ctrl/Gpt-asistan/pull/146):
+  yalnız sağlık CORS'u. [#147](https://github.com/mehmetcerdik457-ctrl/Gpt-asistan/pull/147):
+  CometAPI isteğe bağlı, yalnızca entegrasyon dalına alınmış; gerçek sağlayıcı kanıtı yok.
+- Özel Site üretim kaynağı: sürüm 15, `612fd2bb915beaad302a27d3e4460bcf63791750`.
+  Yerel kopyada 92/92 regresyon + Chromium PWA güncelleme, çevrimdışı açılış,
+  şifreli geçmiş ve durdurma doğrulaması; 0 dış istek, 0 sayfa JS hatası.
+  Aynı test fiziksel telefon veya mikrofon tanıma kanıtı değildir.
+- Bu değişiklik yalnız `GET /api/health` için dar CORS'u mevcut sağlayıcı
+  seçimini koruyarak birleştirir. Varsayılan: kapalı; `provider_verified: false`.
+  Doğru HTTPS origin sunucu tarafındaki `KRAL_PANEL_HEALTH_ORIGIN` ile açıkça
+  atanır. İmzalı komut rotaları, anahtarlar ve Site üretimi değişmez.
+
+| ID | Öncelik / bağımlılık | Durum | İşlem, kanıt ve sıradaki adım |
+|---|---|---|---|
+| GEN-01 | P0 / Site sürüm 15 | LOCAL_VERIFIED | 92 yerel regresyon; özel Site sürümü ve erişim modu doğrulandı. |
+| GEN-02 | P0 / sahip onayı | GUARDED | Main, erişim, ödeme, imza ve yayın değiştirilmez. |
+| GEN-03 | P0 / bağlı hesaplar | PARTIAL | GitHub, Sites, Railway, Render, Vercel ve Neon okundu; her bağlayıcıya ilişkin canlı yetki kanıtı ayrı tutulur. |
+| GEN-04 | P0 / doğrulanmış staging | LOCAL_CANDIDATE | Sağlık CORS'u ve CometAPI aynı kaynakta. HTTPS, dağıtım SHA'sı ve kalıcı depolama kanıtı bekleniyor. |
+| GEN-05 | P1 / GEN-04, GEN-12 | BLOCKED | Yerel plan canlı görev değildir; dayanıklı kuyruk ve güvenli devam doğrulanmalı. |
+| GEN-06 | P1 / bütçe, sağlayıcı | BLOCKED | 12 profil katalogdur. Yetkili gerçek sağlayıcı cevabı bekleniyor. |
+| GEN-07 | P2 / GEN-06 | PREVIEW_MODE | Arena için aynı girdiye üç gerçek cevap ve ölçüm gerekli. |
+| GEN-08 | P1 / GEN-05, GEN-06 | PARTIAL | Dot ajanları ve 50 yazılım rolü ayrı; rol sayısı icra sayısı değildir. |
+| GEN-09 | P1 / hesap izinleri | PARTIAL | 99/15/44 tarihli envanter; 59 kaydın canlı yeniden testi açık. |
+| GEN-10 | P1 / OMEGA #25 | BLOCKED | OMEGA [#164](https://github.com/mehmetcerdik457-ctrl/benim-uygulamam/pull/164) ayrı kabul; 0/100 üretim kabulü. |
+| GEN-11 | P1 / kaynak ve izin | PARTIAL | Kaynaklar SHA ve CI düzeyinde bağlandı; özel ham içerik dışarı aktarılmaz. |
+| GEN-12 | P0 / GEN-04 | PARTIAL | Dar sağlık CORS'u için yerel test; imza politikası korunur. Canlı Owner ve cihaz testi bekleniyor. |
+| GEN-13 | P0 / GEN-05, GEN-12 | PARTIAL | Tarayıcı durdurması Chromium'da korundu. Kalıcı sunucu durdurması ayrı. |
+| GEN-14 | P1 / fiziksel cihaz | LOCAL_VERIFIED | Chromium PWA güncellemesi ve çevrimdışı açılış doğrulandı; fiziksel test açık. |
+| GEN-15 | P2 / fiziksel mikrofon | PARTIAL | Destek yokken yazılı taslak korunuyor; gerçek Türkçe tanıma açık. |
+| GEN-16 | P1 / GEN-12, cihaz | PARTIAL | #145 ayrı aday; API 30 tekrar testi ve mevcut sertifika karşılaştırması gerekli. |
+| GEN-17 | P1 / Console yetkisi | BLOCKED | Genesis üretim ve paket kaydı doğrulanmadı; Unit Converter ayrı, bu turda dokunulmadı. |
+| GEN-18 | P2 / GEN-17, resmi test | BLOCKED | Canlı ürün kaydı/gelir iddiası yok; mevcut ürünlere dokunulmaz. |
+| GEN-19 | P1 / GEN-04, GEN-05 | PREVIEW_MODE | Site korunuyor; durum etiketleri canlı icra iddia etmiyor. |
+| GEN-20 | P1 / kaynak SHA | PARTIAL | #146 ve #147 kaynak düzeyinde bir araya getirildi; diğer taslaklar doğrulama bekliyor. |
+| GEN-21 | P0 / yeni PR, CI | LOCAL_CANDIDATE | Yerel test, CI, staging ve bağımsız kabul ayrı tutulur. |
+| GEN-22 | P0 / bu kayıt | ACTIVE | Aynı deftere kanıt ekle, eski satırları silme. |
+| GEN-23 | P0 / GEN-04…21 | BLOCKED | Tamamlanma veya üretim kabulü iddiası yok. |
+| GEN-24 | P0 / GEN-23 | IN_PROGRESS | Bu defter devam noktasıdır; nihai teslim değildir. |
+
+Geri alma: Yalnız geliştirme dalındaki bu kaynak değişikliğini geri al.
+Ayrıca değişken boşken CORS kapalıdır; sunucu verisi veya sertifika değiştirilmez.
