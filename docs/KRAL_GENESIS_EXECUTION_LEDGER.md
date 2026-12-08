@@ -60,3 +60,22 @@ test coverage, not acceptance of the complete requirement.
 Rollback of RUNTIME-RESTART-OUTCOME: revert its commit on the development
 branch; do not reset user data or alter signing identities. The implementation
 does not provide checkpoint/resume, exactly-once external actions or a release.
+
+### KRAL-06 / KRAL-08: local review probe (engineering only)
+
+On a draft stacked on PR #143, `python -m server.local_review_probe <provider.json>`
+checks the installed local model over a literal loopback IP. It reads only four
+built-in synthetic reports. The response schema permits both classification labels;
+the client independently checks the exact object shape, unique keys, complete
+response, and expected outcome. A correct JSON shape with a wrong label fails.
+
+Real offline CPU proof: Qwen2.5-0.5B, llama.cpp b13039, 4/4 synthetic
+classifications. [Machine-readable receipt](../evidence/kral-local-review-pilot.json).
+This is not a hosted Gateway test, Owner approval, repository execution, model
+quality certification, or production acceptance. No deployed routes consume the
+model's verdict. Reproduce with a local OpenAI-compatible llama.cpp endpoint
+ending in `/v1`, the alias configured in the provider JSON, and the engine started
+in offline mode. See the [llama.cpp server contract](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md).
+
+Next gate: under an authorized signed runtime, test a read-only worker and persist
+its real execution receipt; keep release acceptance outside model control.
