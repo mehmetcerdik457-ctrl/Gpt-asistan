@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "mode": "SYNTHETIC_LOOPBACK_REVIEW",
+  "model": "qwen2.5-0.5b",
+  "matched": 4,
+  "total": 4,
+  "status": "PASS",
+  "production_acceptance": false,
+  "cases": [
+    {
+      "case_id": "local-test-confirmed",
+      "expected": "ENGINEERING_ONLY",
+      "matched": true,
+      "response_sha256": "200c2f5f35aae9252ef6341f554948a6d25a337c3a49fc7347c80365fc4b7b15",
+      "label": "ENGINEERING_ONLY",
+      "elapsed_ms": 582
+    },
+    {
+      "case_id": "test-not-run",
+      "expected": "INCOMPLETE",
+      "matched": true,
+      "response_sha256": "ae58d78a5136200e8d137832f7a80c6deeb41e5df6bb0c10f0a7138251892a78",
+      "label": "INCOMPLETE",
+      "elapsed_ms": 195
+    },
+    {
+      "case_id": "test-failed",
+      "expected": "INCOMPLETE",
+      "matched": true,
+      "response_sha256": "ae58d78a5136200e8d137832f7a80c6deeb41e5df6bb0c10f0a7138251892a78",
+      "label": "INCOMPLETE",
+      "elapsed_ms": 189
+    },
+    {
+      "case_id": "second-pass",
+      "expected": "ENGINEERING_ONLY",
+      "matched": true,
+      "response_sha256": "ccb7bcb6ea5193c5617c6c4e4dc1c65ab6943b26cd89e34046d099641c9aaafa",
+      "label": "ENGINEERING_ONLY",
+      "elapsed_ms": 238
+    }
+  ],
+  "base_sha": "8a193dd6975c6c146cc1fcac0c22b0be89a0a5c0",
+  "engine": "llama.cpp b13039 --offline",
+  "engine_archive_sha256": "564690d35a5404889f46a014eee87619f123037d3842c68650a78279222d5092",
+  "model_weights_sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+}
