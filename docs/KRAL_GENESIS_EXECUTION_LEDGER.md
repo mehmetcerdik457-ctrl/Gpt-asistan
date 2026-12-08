@@ -114,3 +114,23 @@ yerel test üretim kabulü değildir.
 
 Geri alma: Yalnız geliştirme dalındaki bu kaynak değişikliğini geri al.
 Ayrıca değişken boşken CORS kapalıdır; sunucu verisi veya sertifika değiştirilmez.
+
+## GEN-CHECKPOINT-20261208-B — independent connector verification
+
+Status: DEVAM_EDIYOR. Source candidate: 0e38ffedc68baddb1b0b6453ada41acdfc9cda11 (PR #148); base integration SHA 1422ef2a8b355b8c716c4b12dc0f928d36024af4. This is a documentation-only checkpoint on a separate audit branch. Historical ledger above is preserved.
+
+| Task | Priority / dependency | Actual result | Next |
+|---|---|---|---|
+| GEN-03 | P0 | GitHub account and PR reads successful; Railway project/service reads, Render workspace/service reads, Vercel project list, Neon project list, Drive metadata on two accounts and Gmail search on two accounts successful. Browser and Opera access unavailable. Supabase returned no projects. This is not a complete connector inventory. | Validate remaining permissions and relevant source artifacts; no permission expansion. |
+| GEN-04 | P0 | Existing Railway backend points to OMEGA hosted-preflight branch, latest deployment FAILED and no mounted volume returned. Render backend also points to OMEGA hosted-preflight, not KRAL candidate. Public HTTP checks did not return a verifiable response. No KRAL Gateway deployment or URL confirmed. | Identify authorized staging target, exact SHA and persistent database; verify costs and deployment approval before activation. |
+| GEN-05/06/07/08 | P1 / GEN-04 | No actual live task, model, Arena or worker invocation in this session. | One authorized model and worker only after gateway/identity/budget gates. |
+| GEN-09/11 | P1 | GitHub plugin-specific permission setting permits actions; provider OAuth scopes not recorded, therefore not inferred. Drive and Gmail searches only, content acceptance pending. | Continue scoped tests and evidence mapping. |
+| GEN-12/13 | P0 / GEN-04 | Read server/gateway.py and server/tests/test_gateway_panel_health.py. Health handler explicitly returns provider_verified=false; CORS is health-only. No runtime stop or physical owner test performed. | Staging signed and unsigned request tests plus persistent stop and restart. |
+| GEN-14/15 | P1 | Prior 92 Node tests and Chromium result reported in existing ledger/PR #148, not independently rerun in this session. Site/PWA direct retrieval unavailable. | Retrieve exact site source and rerun; physical device/microphone separate. |
+| GEN-16/17/18 | P1 | PR #145 CI records 3 successful workflows. APK/AAB artifact archives exist; archive digests do not establish APK/AAB binary hash or release signer. No Console/physical-device/real billing test. | Inspect artifact contents and physical/Console authority; no publication. |
+| GEN-10/19/20 | P1 | OMEGA issue #25 still open; PR #147 merged into integration branch, not main; #148 open. No new UI or OMEGA production acceptance. | Continue evidence-linked integration. |
+| GEN-21 | P0 | GitHub recorded #143 4/4, #145 3/3, #146 4/4, #147 4/4, #148 3 successful and Android in progress; 18 successful of 19 runs at observation. No new test execution claimed. | Check run 48090323211 and inspect logs/artifacts. |
+| GEN-22/24 | P0 | This append-only checkpoint records current state. | Resume GEN-04, GEN-21, GEN-16 and independent evidence tasks; no duplicate initial audit. |
+| GEN-02/23 | P0 | No production, financial, main, key or customer mutation in this session. Not all acceptance gates are met. | Keep production HOLD. |
+
+CI references: #148 Python 48090323395, RTDN 48090323256, entitlement 48090323215, Android 48090323211. #145 Android 47724240265. No secrets or private document contents copied. Rollback: revert only this documentation commit on the audit branch; no runtime change.
