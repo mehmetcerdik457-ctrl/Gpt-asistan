@@ -15,7 +15,7 @@ def candidate():
 class StagingGateTests(unittest.TestCase):
     def check(self, env, **kwargs):
         args = dict(service_id='kral', expected_environment_id='staging-env', expected_sha=SHA,
-                    deployment={'id': 'deploy', 'meta': {'commitHash': SHA}, 'status': 'SUCCESS'})
+                    deployment={'id': 'deploy', 'meta': {'commitHash': SHA}, 'status': 'SUCCESS', 'environmentId': 'staging-env', 'serviceId': 'kral'})
         args.update(kwargs)
         return evaluate(env, **args)
 
@@ -49,5 +49,29 @@ class StagingGateTests(unittest.TestCase):
         self.assertIn('PERSISTENT_DATA_MOUNT_MISSING', self.check(e)['blockers'])
     def test_bad_sha(self):
         self.assertIn('INVALID_EXPECTED_SHA', self.check(candidate(), expected_sha='abc')['blockers'])
+
+    def test_deployment_from_other_environment_blocks(self):
+        d={'id':'deploy','status':'SUCCESS','meta':{'commitHash':SHA},'environmentId':'other','serviceId':'kral'}
+        self.assertIn('DEPLOYMENT_ENVIRONMENT_MISMATCH', self.check(candidate(), deployment=d)['blockers'])
+    def test_deployment_from_other_service_blocks(self):
+        d={'id':'deploy','status':'SUCCESS','meta':{'commitHash':SHA},'environmentId':'staging-env','serviceId':'other'}
+        self.assertIn('DEPLOYMENT_SERVICE_MISMATCH', self.check(candidate(), deployment=d)['blockers'])
+    def test_missing_staged_field_blocks(self):
+        e=candidate(); del e['staged']
+        self.assertIn('INVENTORY_INCOMPLETE', self.check(e)['blockers'])
+    def test_duplicate_data_mount_blocks(self):
+        e=candidate(); e['services'][0]['volumeMounts'].append({'mountPath':'/data','volumeId':'other'})
+        self.assertIn('PERSISTENT_DATA_MOUNT_MISSING', self.check(e)['blockers'])
+    def test_boolean_replica_count_blocks(self):
+        e=candidate(); e['services'][0]['numReplicas']=True
+        self.assertIn('SINGLE_REPLICA_REQUIRED', self.check(e)['blockers'])
+    def test_competing_image_source_blocks(self):
+        e=candidate(); e['services'][0]['source']['image']='unrelated:latest'
+        self.assertIn('SOURCE_REPO_MISMATCH', self.check(e)['blockers'])
+    def test_missing_deployment_identity_blocks(self):
+        d={'id':'deploy','status':'SUCCESS','meta':{'commitHash':SHA}}
+        r=self.check(candidate(), deployment=d)
+        self.assertIn('DEPLOYMENT_ENVIRONMENT_MISMATCH', r['blockers'])
+        self.assertIn('DEPLOYMENT_SERVICE_MISMATCH', r['blockers'])
 
 if __name__ == '__main__': unittest.main()
