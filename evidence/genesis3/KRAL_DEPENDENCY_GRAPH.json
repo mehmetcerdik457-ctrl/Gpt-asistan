@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "project": "KRAL GENESIS 3.0",
+  "owner_declaration": "Mehmet",
+  "generated_at": "2026-12-10T19:13:45.102493+00:00",
+  "status": "IMPLEMENTATION_IN_PROGRESS",
+  "base_commit": "a9682ab135bff94d598b70815a3a60332aa77096",
+  "candidate_commit": null,
+  "candidate_branch": "integration/kral-genesis3-unified-20261210",
+  "candidate_worktree_uncommitted": true,
+  "production_acceptance": false,
+  "evidence_scope": "isolated-local-source-acquisition",
+  "evidence_reference": {
+    "path": "local-acceptance.json",
+    "delivery_location": "pending evidence bundle",
+    "sha256": "e3c6ff1d49dbc8047baa04186f8fd381644f13a10631005a961cb0dd3ad93900",
+    "environment": "isolated-local-files-sqlite",
+    "source_script": "scripts/genesis3_acceptance.py",
+    "execution_scope": "Real local filesystem and SQLite, real supplied APK bytes and synthetic filter/adapter fixtures; no physical phone or provider request."
+  },
+  "verification_policy": "A stored successful receipt is historical evidence; current activation, source availability, CI, device and provider acceptance are tracked separately.",
+  "nodes": [
+    {
+      "id": "android-client",
+      "implementation": "Existing Android app",
+      "requirements": [
+        "Android API 26+",
+        "enrolled device and owner keys",
+        "HTTPS gateway for remote actions"
+      ],
+      "configuration_source": "app/build.gradle.kts",
+      "build_pending": true
+    },
+    {
+      "id": "owner-gateway",
+      "implementation": "server/gateway.py",
+      "requirements": [
+        "Python 3",
+        "cryptography",
+        "SQLite",
+        "existing owner/device dual P-256 enrollment"
+      ],
+      "network_required_for_local_tests": false
+    },
+    {
+      "id": "source-runtime",
+      "implementation": "server/acquisition.py",
+      "requirements": [
+        "owner-gateway",
+        "dedicated KRAL_SOURCE_ROOT",
+        "Linux O_NOFOLLOW and O_DIRECTORY",
+        "source-owner-reader",
+        "private SQLite Store"
+      ]
+    },
+    {
+      "id": "source-owner-reader",
+      "implementation": "server/source_owner_tool.py",
+      "requirements": [
+        "anchored no-follow directory descriptors",
+        "bounded regular files"
+      ]
+    },
+    {
+      "id": "apk-structure",
+      "implementation": "server/apk_static_inventory.py",
+      "requirements": [
+        "Python zipfile",
+        "exact reviewed adapter SHA-256",
+        "active verified registry entry"
+      ]
+    },
+    {
+      "id": "filter-lines",
+      "implementation": "server/capability_lifecycle.py",
+      "requirements": [
+        "strict JSON recipe",
+        "frozen recipe SHA-256",
+        "active registry entry",
+        "bounded UTF-8 input"
+      ]
+    },
+    {
+      "id": "request-digest",
+      "implementation": "server/idempotency.py",
+      "requirements": [
+        "canonical JSON",
+        "SHA-256"
+      ]
+    },
+    {
+      "id": "existing-hybrid-memory",
+      "implementation": "server/kral_memory.py",
+      "requirements": [
+        "sqlite-vec",
+        "compatible embedding dimension"
+      ],
+      "current_acceptance_tested": false
+    }
+  ],
+  "edges": [
+    {
+      "from": "android-client",
+      "to": "owner-gateway",
+      "contract": "OMEGA-OWNER-API-V1 dual-signature JSON"
+    },
+    {
+      "from": "owner-gateway",
+      "to": "source-runtime",
+      "contract": "sources/acquisition/source-tasks actions after owner authorization"
+    },
+    {
+      "from": "source-runtime",
+      "to": "source-owner-reader"
+    },
+    {
+      "from": "source-runtime",
+      "to": "apk-structure"
+    },
+    {
+      "from": "source-runtime",
+      "to": "filter-lines"
+    },
+    {
+      "from": "source-runtime",
+      "to": "request-digest"
+    }
+  ],
+  "license_policy": "User-directed reuse of existing project code; source access alone is not proof of third-party reuse rights."
+}

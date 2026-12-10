@@ -151,3 +151,21 @@ PR #149 ayrı yerel değerlendirme adayıdır; `99ff5140e5a5297bf4e93668c047fcf2
 | GEN-02/03/22/23/24 | ACTIVE / tüm kabul koşulları | Yetki kapsamını koru; yalnız kanıtlı ilerlemeyi deftere ekle; tam kabul yoksa DEVAM_EDİYOR. |
 
 Geri alma: bu ayrı denetim dalındaki preflight dosyaları ve defter ilavesini geri al; ana dal, üretim, Site erişimi, anahtar, imza, ödeme ve arşivler değiştirilmedi. Yeni servis, ücretli model çağrısı veya yayın başlatılmadı.
+
+## 2026-12-10 — GENESIS 3.0 kaynak edinme entegrasyonu
+
+Ayrı geliştirme dalı `integration/kral-genesis3-unified-20261210`, taban
+`a9682ab135bff94d598b70815a3a60332aa77096`. Yeni makinede Ekim çalışma
+kopyası yoktu; güncel GitHub kaynakları ve Drive arşivleri yeniden okundu.
+Aralık Android/Owner altyapısı korunarak mevcut güvenli kaynak okuyucusu ve
+Kasım deklaratif yetenek kaydı yeniden kullanıldı. Kaynak/edinme/görev için
+ayrı imzalı HTTP yolları ve Android Kaynaklar/İşlerim bağlantısı eklendi.
+
+Yerel kabul: gerçek Owner Companion APK kopyasında hash/ZIP yapı analizi;
+JSON kaynağından satır filtresi edinme; runtime yeniden oluşturulduktan sonra
+ayrı belgede otomatik yetenek seçimi ve tam beklenen sonuç; aynı istek kimliğiyle
+aynı makbuz; adaptör kapandıktan sonra SHA işlevinin devamı. Telefon kurulumu,
+Mehmet'in gerçek kimliği, model/API bağlantısı veya üretim kabulü değildir.
+CI/Android sonuçları release manifestine gerçek çıktılar alındığında yazılır.
+Güncel 11 makine kaydı `evidence/genesis3/`, uygulama kapsamı
+`docs/genesis3/IMPLEMENTATION.md`. Final GENESIS kabulü DEVAM_EDİYOR.

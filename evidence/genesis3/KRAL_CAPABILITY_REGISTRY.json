@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "project": "KRAL GENESIS 3.0",
+  "owner_declaration": "Mehmet",
+  "generated_at": "2026-12-10T19:13:45.102493+00:00",
+  "status": "IMPLEMENTATION_IN_PROGRESS",
+  "base_commit": "a9682ab135bff94d598b70815a3a60332aa77096",
+  "candidate_commit": null,
+  "candidate_branch": "integration/kral-genesis3-unified-20261210",
+  "candidate_worktree_uncommitted": true,
+  "production_acceptance": false,
+  "evidence_scope": "isolated-local-source-acquisition",
+  "evidence_reference": {
+    "path": "local-acceptance.json",
+    "delivery_location": "pending evidence bundle",
+    "sha256": "e3c6ff1d49dbc8047baa04186f8fd381644f13a10631005a961cb0dd3ad93900",
+    "environment": "isolated-local-files-sqlite",
+    "source_script": "scripts/genesis3_acceptance.py",
+    "execution_scope": "Real local filesystem and SQLite, real supplied APK bytes and synthetic filter/adapter fixtures; no physical phone or provider request."
+  },
+  "verification_policy": "A stored successful receipt is historical evidence; current activation, source availability, CI, device and provider acceptance are tracked separately.",
+  "registry_type": "Evidence snapshot of isolated test registry; not a production activation file",
+  "records": [
+    {
+      "id": "source.apk_structure.v1",
+      "source_id": "reviewed_adapter.py",
+      "sha256": "a85dd92d358544880b9ca5b58f1f7ec0fd6aa2f5eaec70f79ea6e1fd065c2438",
+      "active": 0,
+      "tested_at": 1796929984,
+      "reason": "OWNER_DISABLED",
+      "state": "OWNER_DISABLED_LOCAL_TEST_FIXTURE",
+      "verified_by": "Current local acceptance artifact and output assertions",
+      "permission_scope": [
+        "read selected allowlisted local source",
+        "write private local test ledger"
+      ],
+      "activation_environment": "temporary isolated local mount",
+      "production_active": false,
+      "provider_calls": 0,
+      "operation": "APK ZIP structure inventory",
+      "adapter": "server.apk_static_inventory.inspect_apk",
+      "input": {
+        "source_id": "allowlisted relative APK path"
+      },
+      "output": {
+        "status": "ZIP_STRUCTURE_VERIFIED",
+        "fields": [
+          "manifest_present",
+          "dex_count",
+          "native_library_count",
+          "native_abis",
+          "zip_entries"
+        ]
+      },
+      "limitations": [
+        "Only an exact reviewed source hash activates the already deployed parser implementation.",
+        "Uploaded Python is never imported or executed.",
+        "ZIP structure does not verify APK package name, signer, installation or model execution."
+      ]
+    },
+    {
+      "id": "status.filter",
+      "source_id": "filter.json",
+      "sha256": "e63e85d8fec3601af4ef4ad4c61dedccf88aa3fd0f4d5363b51f623b3fb6d4b6",
+      "active": 1,
+      "tested_at": 1796929984,
+      "reason": null,
+      "state": "ACTIVE_LOCAL_TEST_FIXTURE",
+      "verified_by": "Current local acceptance artifact and output assertions",
+      "permission_scope": [
+        "read selected allowlisted local source",
+        "write private local test ledger"
+      ],
+      "activation_environment": "temporary isolated local mount",
+      "production_active": false,
+      "provider_calls": 0,
+      "operation": "text.filter_lines",
+      "adapter": "server.capability_lifecycle.Registry.run_bytes",
+      "input": {
+        "source_id": "allowlisted UTF-8 document, bounded to 65536 bytes"
+      },
+      "output": {
+        "fields": [
+          "lines",
+          "input_sha256",
+          "source_sha256",
+          "truncated"
+        ]
+      },
+      "recipe_source": "filter.json",
+      "limitations": [
+        "Strict declarative recipe schema only.",
+        "Narrow Turkish command phrases route to exactly one active filter; ambiguous selection is denied.",
+        "This is adapter/recipe acquisition, not model-weight training."
+      ]
+    },
+    {
+      "id": "source.sha256.v1",
+      "state": "BUILTIN_LOCAL_TESTED",
+      "newly_acquired": false,
+      "operation": "Bounded read-only SHA-256 calculation",
+      "input": "allowlisted source_id",
+      "output": [
+        "sha256",
+        "size_bytes"
+      ],
+      "provider_calls": 0,
+      "evidence_task_id": "ae9369afc933407d8e49c78c2541e109",
+      "production_active": false
+    }
+  ],
+  "restart_reuse": true,
+  "automatic_selection_tested_locally": true,
+  "live_models": []
+}

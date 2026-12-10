@@ -1,0 +1,202 @@
+{
+  "schema_version": 1,
+  "project": "KRAL GENESIS 3.0",
+  "owner_declaration": "Mehmet",
+  "generated_at": "2026-12-10T19:13:45.102493+00:00",
+  "status": "IMPLEMENTATION_IN_PROGRESS",
+  "base_commit": "a9682ab135bff94d598b70815a3a60332aa77096",
+  "candidate_commit": null,
+  "candidate_branch": "integration/kral-genesis3-unified-20261210",
+  "candidate_worktree_uncommitted": true,
+  "production_acceptance": false,
+  "evidence_scope": "isolated-local-source-acquisition",
+  "evidence_reference": {
+    "path": "local-acceptance.json",
+    "delivery_location": "pending evidence bundle",
+    "sha256": "e3c6ff1d49dbc8047baa04186f8fd381644f13a10631005a961cb0dd3ad93900",
+    "environment": "isolated-local-files-sqlite",
+    "source_script": "scripts/genesis3_acceptance.py",
+    "execution_scope": "Real local filesystem and SQLite, real supplied APK bytes and synthetic filter/adapter fixtures; no physical phone or provider request."
+  },
+  "verification_policy": "A stored successful receipt is historical evidence; current activation, source availability, CI, device and provider acceptance are tracked separately.",
+  "records": [
+    {
+      "task_id": "GENESIS3-SOURCE-ACQUISITION-LOCAL",
+      "original_user_command_summary": "Implement the supplied KRAL GENESIS 3.0 roadmap using existing permitted sources, preserve originals, acquire and reuse a real capability, test and deliver evidence.",
+      "command_source": "User conversation; full roadmap remains in conversation, not copied into test data",
+      "state": "PARTIAL_LOCAL_VERIFIED",
+      "started_at": 1796929984,
+      "completed_at": 1796929984,
+      "authorization": "User-directed reversible development in isolated candidate branch; no new production or payment authority",
+      "tools": [
+        "Python source runtime",
+        "SQLite",
+        "existing bounded APK parser",
+        "existing strict text filter recipe",
+        "Google Drive read connector",
+        "Git read"
+      ],
+      "models": [],
+      "changes": [
+        "Connect existing read-only source modules to current owner gateway",
+        "Persist learned recipe and reviewed adapter activation",
+        "Route later task through stored capability and keep idempotent receipt"
+      ],
+      "outputs": [
+        {
+          "path": "local-acceptance.json",
+          "sha256": "e3c6ff1d49dbc8047baa04186f8fd381644f13a10631005a961cb0dd3ad93900"
+        }
+      ],
+      "scope": "Isolated local acceptance fixture",
+      "failure": null,
+      "remaining": [
+        "Full regression and CI",
+        "Android build and current candidate installation",
+        "Physical device and live service tests",
+        "Verified Drive delivery"
+      ]
+    },
+    {
+      "capability_id": "source.sha256.v1",
+      "command": "SHA-256 hesapla",
+      "completed_at": 1796929984,
+      "error": null,
+      "output": {
+        "sha256": "eccc82293618e38ee70eeed856e63c32884102c03caea986d35befa9669fd983",
+        "size_bytes": 4812537
+      },
+      "request_id": "after-disable-004",
+      "source_id": "owner.apk",
+      "source_sha256": "eccc82293618e38ee70eeed856e63c32884102c03caea986d35befa9669fd983",
+      "started_at": 1796929984,
+      "state": "COMPLETED",
+      "task_id": "ae9369afc933407d8e49c78c2541e109",
+      "verified": true,
+      "original_user_command_is_fixture": true,
+      "authentication_context": "Authorized local acceptance runner; this direct call is not production owner authentication proof",
+      "permission_scope": "Read-only temporary source mount and private test SQLite ledger",
+      "model": "NONE",
+      "tool": "KRAL local source runtime",
+      "output_reference": {
+        "path": "local-acceptance.json",
+        "task_id": "ae9369afc933407d8e49c78c2541e109"
+      },
+      "rollback": "Read-only output; capability can be disabled; no external mutation",
+      "replayed_without_new_execution": false,
+      "production_result": false
+    },
+    {
+      "capability_id": "source.apk_structure.v1",
+      "command": "APK bileşenlerini incele",
+      "completed_at": 1796929984,
+      "error": null,
+      "output": {
+        "dex_count": 1,
+        "install_tested": false,
+        "manifest_present": true,
+        "model_inference_tested": false,
+        "native_abis": [],
+        "native_library_count": 0,
+        "signature_verified": false,
+        "status": "ZIP_STRUCTURE_VERIFIED",
+        "uncompressed_size_claimed": 10465895,
+        "zip_entries": 900
+      },
+      "request_id": "real-apk-structure-003",
+      "source_id": "owner.apk",
+      "source_sha256": "eccc82293618e38ee70eeed856e63c32884102c03caea986d35befa9669fd983",
+      "started_at": 1796929984,
+      "state": "COMPLETED",
+      "task_id": "290f8a57a3604db7863b3425b8b47fb3",
+      "verified": true,
+      "original_user_command_is_fixture": true,
+      "authentication_context": "Authorized local acceptance runner; this direct call is not production owner authentication proof",
+      "permission_scope": "Read-only temporary source mount and private test SQLite ledger",
+      "model": "NONE",
+      "tool": "KRAL local source runtime",
+      "output_reference": {
+        "path": "local-acceptance.json",
+        "task_id": "290f8a57a3604db7863b3425b8b47fb3"
+      },
+      "rollback": "Read-only output; capability can be disabled; no external mutation",
+      "replayed_without_new_execution": false,
+      "production_result": false
+    },
+    {
+      "capability_id": "status.filter",
+      "command": "Eşleşen satırları bul",
+      "completed_at": 1796929984,
+      "error": null,
+      "output": {
+        "external_actions": 0,
+        "id": "status.filter",
+        "input_sha256": "255dedec3d27330f1db7efddaa6ce1eba8932fdb7e41834436799d493952bae5",
+        "lines": [
+          "error second independent task"
+        ],
+        "provider_calls": 0,
+        "source_sha256": "e63e85d8fec3601af4ef4ad4c61dedccf88aa3fd0f4d5363b51f623b3fb6d4b6",
+        "truncated": false
+      },
+      "request_id": "later-task-002",
+      "source_id": "next.md",
+      "source_sha256": "255dedec3d27330f1db7efddaa6ce1eba8932fdb7e41834436799d493952bae5",
+      "started_at": 1796929984,
+      "state": "COMPLETED",
+      "task_id": "82395f04d90346f692984d6db9075ed7",
+      "verified": true,
+      "original_user_command_is_fixture": true,
+      "authentication_context": "Authorized local acceptance runner; this direct call is not production owner authentication proof",
+      "permission_scope": "Read-only temporary source mount and private test SQLite ledger",
+      "model": "NONE",
+      "tool": "KRAL local source runtime",
+      "output_reference": {
+        "path": "local-acceptance.json",
+        "task_id": "82395f04d90346f692984d6db9075ed7"
+      },
+      "rollback": "Read-only output; capability can be disabled; no external mutation",
+      "replayed_without_new_execution": true,
+      "production_result": false
+    },
+    {
+      "capability_id": "status.filter",
+      "command": "Eşleşen satırları bul",
+      "completed_at": 1796929984,
+      "error": null,
+      "output": {
+        "external_actions": 0,
+        "id": "status.filter",
+        "input_sha256": "b5c78e97085a0090c532bfe4e1392b754a602d2a64ce29d495d6349250843b5b",
+        "lines": [
+          "ERROR first task"
+        ],
+        "provider_calls": 0,
+        "source_sha256": "e63e85d8fec3601af4ef4ad4c61dedccf88aa3fd0f4d5363b51f623b3fb6d4b6",
+        "truncated": false
+      },
+      "request_id": "first-task-001",
+      "source_id": "first.md",
+      "source_sha256": "b5c78e97085a0090c532bfe4e1392b754a602d2a64ce29d495d6349250843b5b",
+      "started_at": 1796929984,
+      "state": "COMPLETED",
+      "task_id": "7706d4be9a07427fb551f082b0c4adff",
+      "verified": true,
+      "original_user_command_is_fixture": true,
+      "authentication_context": "Authorized local acceptance runner; this direct call is not production owner authentication proof",
+      "permission_scope": "Read-only temporary source mount and private test SQLite ledger",
+      "model": "NONE",
+      "tool": "KRAL local source runtime",
+      "output_reference": {
+        "path": "local-acceptance.json",
+        "task_id": "7706d4be9a07427fb551f082b0c4adff"
+      },
+      "rollback": "Read-only output; capability can be disabled; no external mutation",
+      "replayed_without_new_execution": false,
+      "production_result": false
+    }
+  ],
+  "idempotent_replay_verified": true,
+  "original_apk_preserved": true,
+  "pending_full_regression": true
+}

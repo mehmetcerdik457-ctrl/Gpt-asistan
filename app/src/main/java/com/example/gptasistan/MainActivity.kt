@@ -36,6 +36,11 @@ import com.example.gptasistan.billing.PlayUiScope
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var store: KralStore
     private lateinit var orchestrator: KralCoreOrchestrator
+    private lateinit var sourceSession: SourceSession
+    private lateinit var sourceButton: Button
+    private lateinit var jobsButton: Button
+    private var sourceDialog: AlertDialog? = null
+    private var sourceResultSequence = -1L
     private lateinit var session: ChatSession
     private lateinit var chatMessages: LinearLayout
     private lateinit var selectedModelLabel: TextView
@@ -223,7 +228,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         try {
             if (uiReady) { contentRoot.visibility = View.VISIBLE; setContentView(contentRoot) }
             action?.invoke()
-            if (uiReady) session.refreshHistory()
+            if (uiReady) {
+                session.refreshHistory()
+                renderSourceState(sourceSession.state.value ?: SourceSession.State())
+            }
         } catch (_: Exception) {
             // Do not create a new plaintext DB, reset the key, or discard the old data.
             appUnlocked = false
@@ -343,6 +351,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         try {
             orchestrator = KralCoreOrchestrator(store)
             session = ViewModelProvider(this)[ChatSession::class.java]
+            sourceSession = ViewModelProvider(this)[SourceSession::class.java]
         } catch (error: Exception) {
             store.close()
             throw error
@@ -371,6 +380,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         button(getString(R.string.action_tasks)) { showLocalTaskMenu() }
         modelButton = button(getString(R.string.action_model)) { configureModel() }
         root.addView(actions)
+        val sourceActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        sourceButton = Button(this).apply {
+            text = "Kaynaklar"
+            setOnClickListener { sourceAction("list") }
+        }
+        jobsButton = Button(this).apply {
+            text = "İşlerim"
+            setOnClickListener { sourceAction("jobs") }
+        }
+        sourceActions.addView(sourceButton, LinearLayout.LayoutParams(0, -2, 1f))
+        sourceActions.addView(jobsButton, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(sourceActions)
         val omegaActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         omegaActions.addView(Button(this).apply {
             text = "OMEGA · Modeller"
@@ -472,6 +493,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             if (state.status.isNotBlank()) connectionStatus.text = state.status
             if (appUnlocked) speakLatestReply()
         }
+        sourceSession.state.observe(this) { renderSourceState(it) }
         tts = TextToSpeech(this, this)
     }
 
@@ -1218,6 +1240,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun handle(raw: String): Boolean {
         if (!appUnlocked || !foreground || !uiReady || storageBlocked || session.state.value?.busy == true) return false
+        if (raw in OwnerSourceTasks.COMMANDS) {
+            val selected = sourceSession.selectedSourceFor(prefs.getString("endpoint", "").orEmpty(),
+                prefs.getString("owner_id", "").orEmpty())
+            if (selected == null) {
+                connectionStatus.text = "Önce Kaynaklar bölümünden incelemek istediğin dosyayı seç."
+                return false
+            }
+            sourceAction("run", sourceId = selected, command = raw)
+            return false
+        }
+        if (raw == "/kaynaklar") { sourceAction("list"); return false }
+        if (raw == "/islerim") { sourceAction("jobs"); return false }
         // Answer explicit identity questions locally, without asking for a name or contacting a model.
         val identityQuestion = raw.trim().trimEnd('?', '.', '!').lowercase(java.util.Locale.forLanguageTag("tr"))
         if (identityQuestion in setOf("sen adını söyle", "adını söyle", "senin adın ne", "adın ne", "sen kimsin")) {
@@ -1295,6 +1329,120 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             connectionStatus.text = getString(R.string.status_record_write_failed)
             false
         }
+    }
+
+    /** Source work has its own connection setup and never probes a model. */
+    private fun sourceAction(action: String, sourceId: String = "", sha256: String = "", command: String = "") {
+        if (!appUnlocked || !foreground || !uiReady || storageBlocked || sourceSession.state.value?.busy == true) return
+        val base = prefs.getString("endpoint", "").orEmpty()
+        val owner = prefs.getString("owner_id", "").orEmpty()
+        if (!OwnerGateway.validBase(base) || !OmegaEnvelope.validOwner(owner)) {
+            configureSourceConnection()
+            return
+        }
+        val expectedSha = if (action == "run") sourceSession.selectedShaFor(base, owner).orEmpty() else sha256
+        val request = SourceSession.Request(base, owner, action, sourceId, expectedSha, command)
+        unlock { sourceSession.submit(request) }
+    }
+
+    private fun configureSourceConnection() {
+        val fields = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 16, 24, 0) }
+        val endpoint = EditText(this).apply {
+            hint = "Sana ait HTTPS sunucusu"; isSingleLine = true
+            setText(prefs.getString("endpoint", ""))
+        }
+        val owner = EditText(this).apply {
+            hint = "Sunucuda kayıtlı sahip kimliği"; isSingleLine = true
+            setText(prefs.getString("owner_id", ""))
+        }
+        fields.addView(endpoint); fields.addView(owner)
+        sourceDialog = AlertDialog.Builder(this).setTitle("Kaynak sunucusu").setView(fields)
+            .setMessage("Kendi sunucunda kaynak kökü ve cihaz kaydı gerekir. Model veya API anahtarı gerekmez.")
+            .setPositiveButton("Kaydet") { _, _ ->
+                val base = endpoint.text.toString().trim().trimEnd('/')
+                val identity = owner.text.toString().trim()
+                if (OwnerGateway.validBase(base) && OmegaEnvelope.validOwner(identity)) {
+                    OwnerGateway.clear()
+                    sourceSession.clearSelection()
+                    prefs.edit().putString("endpoint", base).putString("owner_id", identity).remove("model").apply()
+                    connectionStatus.text = "Sunucu adresi kaydedildi; Kaynaklar ile gerçek bağlantıyı sına."
+                } else connectionStatus.text = "Geçerli HTTPS sunucu kökü ve sahip kimliği gerekli."
+            }.setNegativeButton("Vazgeç", null).showProtected()
+    }
+
+    private fun showSourceReport(title: String, report: String) {
+        if (!appUnlocked || isFinishing || isDestroyed) return
+        val text = TextView(this).apply { this.text = report; setTextIsSelectable(true); setPadding(24, 16, 24, 16) }
+        sourceDialog = AlertDialog.Builder(this).setTitle(title)
+            .setView(ScrollView(this).apply { addView(text) }).setPositiveButton("Tamam", null).showProtected()
+    }
+
+    private fun renderSourceState(state: SourceSession.State) {
+        if (!uiReady) return
+        sourceButton.isEnabled = !state.busy
+        jobsButton.isEnabled = !state.busy
+        if (!appUnlocked || !foreground || storageBlocked) return
+        if (!sourceSession.matchesConnection(prefs.getString("endpoint", "").orEmpty(),
+                prefs.getString("owner_id", "").orEmpty())) return
+        if (state.busy) {
+            connectionStatus.text = "Sahip imzalı kaynak işlemi yürütülüyor…"
+            return
+        }
+        if (state.sequence == sourceResultSequence || state.sequence == 0L) return
+        sourceResultSequence = state.sequence
+        sourceDialog?.dismiss()
+        if (state.error) {
+            connectionStatus.text = "Kaynak isteğinin sonucu doğrulanamadı. Sunucu kaydını, HTTPS adresini ve ekran kilidini kontrol et."
+            sourceDialog = AlertDialog.Builder(this).setTitle("İstek doğrulanamadı")
+                .setMessage("İşlerim bölümünden mevcut durumu okuyabilirsin. Tekrar denemede aynı işlem kimliği korunur.")
+                .setPositiveButton("Aynı isteği yeniden dene") { _, _ ->
+                    val base = prefs.getString("endpoint", "").orEmpty()
+                    val owner = prefs.getString("owner_id", "").orEmpty()
+                    unlock { sourceSession.retry(base, owner) }
+                }.setNegativeButton("Kapat", null).showProtected()
+            return
+        }
+        when (val result = state.result) {
+            is SourceSession.Result.Sources -> {
+                connectionStatus.text = if (result.value.truncated) "Kaynak listesinin bir bölümü gösteriliyor" else "Kaynak adayları listelendi"
+                if (result.value.entries.isEmpty()) {
+                    showSourceReport("Kaynaklar", "İzinli sunucu kökünde listelenebilir kaynak bulunamadı.")
+                } else sourceDialog = AlertDialog.Builder(this).setTitle("İncelenecek kaynağı seç")
+                    .setItems(result.value.entries.map { it.label() }.toTypedArray()) { _, index ->
+                        sourceAction("inspect", sourceId = result.value.entries[index].sourceId)
+                    }.setNegativeButton("Kapat", null).showProtected()
+            }
+            is SourceSession.Result.Evidence -> {
+                connectionStatus.text = "Kaynak dosyası doğrulandı; yetenek testi ayrı yapılır"
+                sourceDialog = AlertDialog.Builder(this).setTitle("Kaynak incelendi")
+                    .setMessage(result.value.report())
+                    .setPositiveButton("İncele ve ekle") { _, _ ->
+                        sourceAction("acquire", result.value.sourceId, result.value.sha256)
+                    }.setNeutralButton("Görev ver") { _, _ -> chooseSourceTask(result.value.sourceId) }
+                    .setNegativeButton("Kapat", null).showProtected()
+            }
+            is SourceSession.Result.Acquisition -> {
+                connectionStatus.text = if (result.value.status == "TESTED") "Yetenek testi geçti ve kaydedildi" else "Kaynak incelendi; yeni çalışan yetenek doğrulanmadı"
+                showSourceReport("Kaynak sonucu", result.value.report())
+            }
+            is SourceSession.Result.Task -> {
+                connectionStatus.text = if (result.value.verified) "Görev sonucu doğrulandı" else "Görev: " + result.value.state
+                showSourceReport("İş sonucu", result.value.report())
+            }
+            is SourceSession.Result.Jobs -> {
+                showSourceReport("İşlerim — sunucu", result.value.joinToString("\n\n") { it.report() }
+                    .ifBlank { "Sunucuda kayıtlı görev yok." })
+            }
+            null -> Unit
+        }
+    }
+
+    private fun chooseSourceTask(sourceId: String) {
+        if (!appUnlocked) return
+        val choices = OwnerSourceTasks.COMMANDS.toList()
+        sourceDialog = AlertDialog.Builder(this).setTitle("Kaynakla görev")
+            .setItems(choices.toTypedArray()) { _, index -> sourceAction("run", sourceId, command = choices[index]) }
+            .setNegativeButton("Kapat", null).showProtected()
     }
 
     private fun speakLatestReply() {
