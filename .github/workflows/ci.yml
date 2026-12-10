@@ -62,3 +62,34 @@ jobs:
           name: kral-play-boundary-stress
           path: build/play-stress/
           if-no-files-found: error
+
+  gateway-preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact source and run offline Gateway preflight regressions
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          git rev-parse HEAD > gateway-preflight-source-commit.txt
+          sha256sum scripts/kral_gateway_preflight.mjs scripts/kral_gateway_preflight.test.mjs > gateway-preflight-sha256.txt
+          node --test scripts/kral_gateway_preflight.test.mjs 2>&1 | tee gateway-preflight-tests.log
+      - name: Upload offline Gateway regression evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kral-gateway-preflight-offline
+          path: |
+            gateway-preflight-source-commit.txt
+            gateway-preflight-sha256.txt
+            gateway-preflight-tests.log
+          if-no-files-found: error
