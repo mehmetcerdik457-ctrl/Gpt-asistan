@@ -107,7 +107,12 @@
     {
       "from": "owner-gateway",
       "to": "source-runtime",
-      "contract": "sources/acquisition/source-tasks actions after owner authorization"
+      "contract": "OMEGA-OWNER-API-V1 dual-P256 protected JSON actions",
+      "paths": [
+        "/api/v1/owner/sources",
+        "/api/v1/owner/sources/acquisition",
+        "/api/v1/owner/sources/tasks"
+      ]
     },
     {
       "from": "source-runtime",

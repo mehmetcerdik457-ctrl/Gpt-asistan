@@ -426,5 +426,15 @@
     "status": "PENDING"
   },
   "final_release_gate": "HOLD",
-  "historic_reports_count_as_current_tests": false
+  "historic_reports_count_as_current_tests": false,
+  "local_regression": {
+    "status": "PASS",
+    "executed_tests": 781,
+    "failures": 0,
+    "errors": 0,
+    "duration_seconds": 59.341,
+    "scope": "server unittest suite, synthetic providers and local fixtures",
+    "source_code_commit": "26f74727e0d3aa399c10ac2bf27663eb8194c5c1",
+    "log": "genesis3-server-committed.log"
+  }
 }
