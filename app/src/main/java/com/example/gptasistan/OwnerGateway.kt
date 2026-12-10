@@ -478,6 +478,37 @@ object OwnerGateway {
         } catch (_: Exception) { null }
     }
 
+    fun signedSourceListRequest(base: String, owner: String): JSONObject =
+        request(base, OmegaEnvelope.SOURCES, owner, JSONObject().put("action", "list"))
+
+    fun signedSourceRequest(base: String, owner: String, sourceId: String): JSONObject {
+        require(OwnerSourceInspection.validSourceId(sourceId))
+        return request(base, OmegaEnvelope.SOURCES, owner,
+            JSONObject().put("action", "inspect").put("source_id", sourceId))
+    }
+
+    internal fun acquireSource(base: String, owner: String, sourceId: String, sha256: String, requestId: String): JSONObject {
+        require(OwnerSourceInspection.validSourceId(sourceId) && OwnerSourceTasks.validSha(sha256) &&
+            OwnerSourceTasks.validId(requestId))
+        return request(base, OmegaEnvelope.SOURCE_ACQUISITION, owner, JSONObject().put("action", "acquire")
+            .put("source_id", sourceId).put("expected_sha256", sha256).put("request_id", requestId))
+    }
+
+    internal fun runSourceTask(base: String, owner: String, command: String, sourceId: String, requestId: String): JSONObject {
+        require(OwnerSourceInspection.validSourceId(sourceId) && OwnerSourceTasks.validId(requestId))
+        require(command in OwnerSourceTasks.COMMANDS)
+        return request(base, OmegaEnvelope.SOURCE_TASKS, owner, JSONObject().put("action", "run")
+            .put("command", command).put("source_id", sourceId).put("request_id", requestId))
+    }
+
+    internal fun sourceTasks(base: String, owner: String): JSONObject =
+        request(base, OmegaEnvelope.SOURCE_TASKS, owner, JSONObject().put("action", "list"))
+
+    internal fun sourceTask(base: String, owner: String, taskId: String): JSONObject {
+        require(OwnerSourceTasks.validId(taskId))
+        return request(base, OmegaEnvelope.SOURCE_TASKS, owner, JSONObject().put("action", "get").put("task_id", taskId))
+    }
+
     private fun integer(value: JSONObject, key: String): Long {
         val number = value.get(key)
         require(number is Int || number is Long)

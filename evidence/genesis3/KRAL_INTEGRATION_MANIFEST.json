@@ -1,0 +1,154 @@
+{
+  "schema_version": 1,
+  "project": "KRAL GENESIS 3.0",
+  "owner_declaration": "Mehmet",
+  "generated_at": "2026-12-10T19:13:45.102493+00:00",
+  "status": "IMPLEMENTATION_IN_PROGRESS",
+  "base_commit": "a9682ab135bff94d598b70815a3a60332aa77096",
+  "candidate_commit": null,
+  "candidate_branch": "integration/kral-genesis3-unified-20261210",
+  "candidate_worktree_uncommitted": true,
+  "production_acceptance": false,
+  "evidence_scope": "isolated-local-source-acquisition",
+  "evidence_reference": {
+    "path": "local-acceptance.json",
+    "delivery_location": "pending evidence bundle",
+    "sha256": "e3c6ff1d49dbc8047baa04186f8fd381644f13a10631005a961cb0dd3ad93900",
+    "environment": "isolated-local-files-sqlite",
+    "source_script": "scripts/genesis3_acceptance.py",
+    "execution_scope": "Real local filesystem and SQLite, real supplied APK bytes and synthetic filter/adapter fixtures; no physical phone or provider request."
+  },
+  "verification_policy": "A stored successful receipt is historical evidence; current activation, source availability, CI, device and provider acceptance are tracked separately.",
+  "records": [
+    {
+      "source_repository": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan",
+      "source_commit": "1bbe8f55d67ad60512ecfda57689f7230028507f",
+      "source_path": "server/resource_discovery.py",
+      "source_sha256": "3f1cfe50594ecd1f0583331a7333586a884918a479f0c0fbaa3d6ebbb6ceaecc",
+      "target_path": "server/resource_discovery.py",
+      "derived_sha256_at_provenance_capture": "d18940c62eab2cb369175a36046fed8ecc8795395abb2a957dde24d2d8bc10b0",
+      "modified": true,
+      "changes": [
+        "Batch hash and APK inspection share one anchored no-follow descriptor",
+        "Bound reads to initial size plus one and reject non-integer budgets"
+      ],
+      "candidate_commit": null,
+      "test_acceptance_scope": "Current local acceptance where applicable; full regression and CI pending"
+    },
+    {
+      "source_repository": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan",
+      "source_commit": "1bbe8f55d67ad60512ecfda57689f7230028507f",
+      "source_path": "server/apk_static_inventory.py",
+      "source_sha256": "a4042d4c3f91d95b20a82f01eec9cd7ffa33251a002eb45cf9f8e805411f7021",
+      "target_path": "server/apk_static_inventory.py",
+      "derived_sha256_at_provenance_capture": "a85dd92d358544880b9ca5b58f1f7ec0fd6aa2f5eaec70f79ea6e1fd065c2438",
+      "modified": true,
+      "changes": [
+        "Bound APK source hashing by initial size plus one and explicit file limit",
+        "Reject non-integer limits and use nonblocking file opens"
+      ],
+      "candidate_commit": null,
+      "test_acceptance_scope": "Current local acceptance where applicable; full regression and CI pending"
+    },
+    {
+      "source_repository": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan",
+      "source_commit": "1bbe8f55d67ad60512ecfda57689f7230028507f",
+      "source_path": "server/source_owner_tool.py",
+      "source_sha256": "6dfe7a36bffbc26fbac74b2c4b603dedb5852f1b6b7b0808f5aa216c1b0beef6",
+      "target_path": "server/source_owner_tool.py",
+      "derived_sha256_at_provenance_capture": "e285c6f400df6279ce9c2a8ca0b21eeec65699aedace1f8bc0b858ab22057bfc",
+      "modified": true,
+      "changes": [
+        "Optional include_apk_structure=False supports hash-only baseline",
+        "Bound source hash reads by initial size plus one",
+        "Forward max_file_bytes to pinned APK inspector"
+      ],
+      "candidate_commit": null,
+      "test_acceptance_scope": "Current local acceptance where applicable; full regression and CI pending"
+    },
+    {
+      "source_repository": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan",
+      "source_commit": "1bbe8f55d67ad60512ecfda57689f7230028507f",
+      "source_path": "server/source_owner_list.py",
+      "source_sha256": "c93b4db04e47c08d412e42dd65cb3c07ab2818ead29ce1543c69e9901729cce4",
+      "target_path": "server/source_owner_list.py",
+      "derived_sha256_at_provenance_capture": "c93b4db04e47c08d412e42dd65cb3c07ab2818ead29ce1543c69e9901729cce4",
+      "modified": false,
+      "changes": [],
+      "candidate_commit": null,
+      "test_acceptance_scope": "Current local acceptance where applicable; full regression and CI pending"
+    },
+    {
+      "source_repository": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan",
+      "source_commit": "3535b13d72be438e586894d7a8e81923aac87276",
+      "source_path": "server/capability_lifecycle.py",
+      "source_sha256": "c9f8ef2cbd25fdb6108b13fca9bf61904a57c4e4cb4b5276d16625c242b89cbb",
+      "target_path": "server/capability_lifecycle.py",
+      "derived_sha256_at_provenance_capture": "a2fc027a612986315c47ed1e7920a921e1ab3d2354a42ea7617b5f51245af3c3",
+      "modified": true,
+      "changes": [
+        "Add register_bytes and run_bytes for bounded already-read immutable bytes; no source/input path opens",
+        "Existing register/run delegate to byte API while preserving strict recipe parsing, digest pin, activation and filter loop",
+        "Reject invalid size/type and recursion failures using fixed error codes",
+        "Fail closed without O_NOFOLLOW; use nonblocking path read",
+        "Activation self-test shares the pure filter implementation and never changes enabled state"
+      ],
+      "candidate_commit": null,
+      "test_acceptance_scope": "Current local acceptance where applicable; full regression and CI pending"
+    },
+    {
+      "source_repository": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan",
+      "source_commit": "3535b13d72be438e586894d7a8e81923aac87276",
+      "source_path": "server/source_intake.py",
+      "source_sha256": "1330561c85d197ba3ee7e1c17a15d51c1c94fde6fc06757f6fc642f895d879cc",
+      "target_path": "server/source_intake.py",
+      "derived_sha256_at_provenance_capture": "1bc6d7ccede429e1fb117eb4dd37d9eedb2312370058e7df63facbe60ef69ed8",
+      "modified": true,
+      "changes": [
+        "Bound both source hashing passes to observed size plus one",
+        "Fail closed without O_NOFOLLOW; use nonblocking file opens"
+      ],
+      "candidate_commit": null,
+      "test_acceptance_scope": "Current local acceptance where applicable; full regression and CI pending"
+    },
+    {
+      "source": "Existing current server/idempotency.py",
+      "target": "server/acquisition.py::fingerprint",
+      "function": "request_digest",
+      "integration_type": "Direct existing helper reuse",
+      "candidate_commit": null
+    },
+    {
+      "source": "Existing server Store and dual-P256 gateway",
+      "target": "server/acquisition.py::Runtime and protected routes",
+      "integration_type": "Reuse private owner-bound SQLite and signed HTTP entry",
+      "tests": [
+        "server/tests/test_acquisition_http.py",
+        "server/tests/test_acquisition_security_review.py"
+      ],
+      "test_result": "PENDING_FULL_SUITE"
+    },
+    {
+      "source": {
+        "schema": "kral.android_source_reuse.v1",
+        "source_repository": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan",
+        "source_commit": "1bbe8f55d67ad60512ecfda57689f7230028507f",
+        "source_path": "app/src/main/java/com/example/gptasistan/OwnerSourceInspection.kt",
+        "source_sha256": "37ed08480ce639fbfa16094675ef1551b18a2265574cf0df2fed50907d59e278",
+        "derived_path": "app/src/main/java/com/example/gptasistan/OwnerSourceInspection.kt",
+        "derived_sha256": "37ed08480ce639fbfa16094675ef1551b18a2265574cf0df2fed50907d59e278",
+        "execution_scope": "Android signed read-only server source list and evidence parsers; no APK execution or model inference",
+        "additional_reused_fix": {
+          "commit": "f4eaba2f713e2fb8869de4209dd1ee01d9fbfa48",
+          "path": "app/src/main/java/com/example/gptasistan/OwnerIdentity.kt",
+          "purpose": "Signing uses existing keys only; explicit public registration may create keys"
+        }
+      },
+      "target": "Android Sources/Tasks UI",
+      "integration_type": "Selective reuse of strict source parser and existing-key signing fix",
+      "test_result": "PENDING_ANDROID_BUILD"
+    }
+  ],
+  "activation_policy": "Only bounded reviewed APK adapter or strict declarative recipe; no arbitrary uploaded code execution.",
+  "rollback": "Revert candidate branch changes; disable capability via owner-gated action; preserve source originals and established branch. No production deployment occurred."
+}

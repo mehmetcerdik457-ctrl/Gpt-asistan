@@ -1,0 +1,15 @@
+{
+  "schema": "kral.android_source_reuse.v1",
+  "source_repository": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan",
+  "source_commit": "1bbe8f55d67ad60512ecfda57689f7230028507f",
+  "source_path": "app/src/main/java/com/example/gptasistan/OwnerSourceInspection.kt",
+  "source_sha256": "37ed08480ce639fbfa16094675ef1551b18a2265574cf0df2fed50907d59e278",
+  "derived_path": "app/src/main/java/com/example/gptasistan/OwnerSourceInspection.kt",
+  "derived_sha256": "37ed08480ce639fbfa16094675ef1551b18a2265574cf0df2fed50907d59e278",
+  "execution_scope": "Android signed read-only server source list and evidence parsers; no APK execution or model inference",
+  "additional_reused_fix": {
+    "commit": "f4eaba2f713e2fb8869de4209dd1ee01d9fbfa48",
+    "path": "app/src/main/java/com/example/gptasistan/OwnerIdentity.kt",
+    "purpose": "Signing uses existing keys only; explicit public registration may create keys"
+  }
+}

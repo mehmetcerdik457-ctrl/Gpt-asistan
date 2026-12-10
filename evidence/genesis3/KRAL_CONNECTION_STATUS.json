@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "project": "KRAL GENESIS 3.0",
+  "owner_declaration": "Mehmet",
+  "generated_at": "2026-12-10T19:13:45.102493+00:00",
+  "status": "IMPLEMENTATION_IN_PROGRESS",
+  "base_commit": "a9682ab135bff94d598b70815a3a60332aa77096",
+  "candidate_commit": null,
+  "candidate_branch": "integration/kral-genesis3-unified-20261210",
+  "candidate_worktree_uncommitted": true,
+  "production_acceptance": false,
+  "evidence_scope": "isolated-local-source-acquisition",
+  "evidence_reference": {
+    "path": "local-acceptance.json",
+    "delivery_location": "pending evidence bundle",
+    "sha256": "e3c6ff1d49dbc8047baa04186f8fd381644f13a10631005a961cb0dd3ad93900",
+    "environment": "isolated-local-files-sqlite",
+    "source_script": "scripts/genesis3_acceptance.py",
+    "execution_scope": "Real local filesystem and SQLite, real supplied APK bytes and synthetic filter/adapter fixtures; no physical phone or provider request."
+  },
+  "verification_policy": "A stored successful receipt is historical evidence; current activation, source availability, CI, device and provider acceptance are tracked separately.",
+  "connections": [
+    {
+      "id": "google-drive-primary",
+      "state": "READ_VERIFIED",
+      "target_id": "1GQPrI2FI799dtIwAQi_Rh8It04_shfa_",
+      "actual_operations": [
+        "metadata read",
+        "bounded folder list",
+        "selected binary download"
+      ],
+      "write_this_phase": "NOT_PERFORMED",
+      "credential_reference": "connector-managed; no value exported",
+      "oauth_scopes": "NOT_QUERIED"
+    },
+    {
+      "id": "github-project",
+      "state": "READ_VERIFIED",
+      "repository": "mehmetcerdik457-ctrl/Gpt-asistan",
+      "observed_base_commit": "a9682ab135bff94d598b70815a3a60332aa77096",
+      "actual_operations": [
+        "Git clone/fetch",
+        "selected source tree read"
+      ],
+      "push_current_candidate": "PENDING",
+      "ci_current_candidate": "PENDING",
+      "credential_reference": "No secret value included"
+    },
+    {
+      "id": "local-source-runtime",
+      "state": "TESTED_ISOLATED_LOCAL",
+      "transport": "Direct Python Runtime calls with actual filesystem/SQLite, not deployed HTTP",
+      "evidence": {
+        "path": "local-acceptance.json",
+        "delivery_location": "pending evidence bundle",
+        "sha256": "e3c6ff1d49dbc8047baa04186f8fd381644f13a10631005a961cb0dd3ad93900",
+        "environment": "isolated-local-files-sqlite",
+        "source_script": "scripts/genesis3_acceptance.py",
+        "execution_scope": "Real local filesystem and SQLite, real supplied APK bytes and synthetic filter/adapter fixtures; no physical phone or provider request."
+      }
+    },
+    {
+      "id": "signed-source-http",
+      "state": "PENDING_CURRENT_FULL_SUITE",
+      "tests": [
+        "server/tests/test_acquisition_http.py"
+      ],
+      "production_enrollment_verified": false
+    },
+    {
+      "id": "owner-production-gateway",
+      "state": "LIVE_GATEWAY_API_AUTH_NOT_VERIFIED",
+      "endpoint": null,
+      "secret_reference": null,
+      "model_ids_verified": []
+    },
+    {
+      "id": "physical-android",
+      "state": "ANDROID_DEVICE_UNAVAILABLE",
+      "actual_installation_this_candidate": false
+    }
+  ],
+  "historical_reports_are_live_checks": false,
+  "api_key_values_stored": false
+}

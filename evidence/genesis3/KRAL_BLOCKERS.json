@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "project": "KRAL GENESIS 3.0",
+  "owner_declaration": "Mehmet",
+  "generated_at": "2026-12-10T19:13:45.102493+00:00",
+  "status": "IMPLEMENTATION_IN_PROGRESS",
+  "base_commit": "a9682ab135bff94d598b70815a3a60332aa77096",
+  "candidate_commit": null,
+  "candidate_branch": "integration/kral-genesis3-unified-20261210",
+  "candidate_worktree_uncommitted": true,
+  "production_acceptance": false,
+  "evidence_scope": "isolated-local-source-acquisition",
+  "evidence_reference": {
+    "path": "local-acceptance.json",
+    "delivery_location": "pending evidence bundle",
+    "sha256": "e3c6ff1d49dbc8047baa04186f8fd381644f13a10631005a961cb0dd3ad93900",
+    "environment": "isolated-local-files-sqlite",
+    "source_script": "scripts/genesis3_acceptance.py",
+    "execution_scope": "Real local filesystem and SQLite, real supplied APK bytes and synthetic filter/adapter fixtures; no physical phone or provider request."
+  },
+  "verification_policy": "A stored successful receipt is historical evidence; current activation, source availability, CI, device and provider acceptance are tracked separately.",
+  "records": [
+    {
+      "id": "ANDROID_DEVICE_UNAVAILABLE",
+      "status": "OPEN",
+      "reason": "No physical phone/ADB connection was available for this candidate acceptance.",
+      "affected_tests": [
+        "T10",
+        "T11",
+        "T12",
+        "T16",
+        "T18",
+        "T24",
+        "T25",
+        "T26"
+      ],
+      "resolution": "Connect an authorized physical Android device; verify installed package/signer without uninstalling or erasing data.",
+      "last_checked_at": "2026-12-10T19:13:45.102493+00:00",
+      "evidence_origin": "Current local acceptance and implementation snapshot",
+      "independent_work_continued": [
+        "Source inspection/reuse",
+        "Local acquired capability and restart/replay acceptance",
+        "Candidate Android UI and server regression preparation"
+      ]
+    },
+    {
+      "id": "LIVE_GATEWAY_API_AUTH_NOT_VERIFIED",
+      "status": "OPEN",
+      "reason": "Current owner-enrolled deployed HTTPS gateway and authorized provider/model call have not been verified.",
+      "affected_tests": [
+        "T08",
+        "T10",
+        "T11",
+        "T18"
+      ],
+      "resolution": "Verify actual controlled gateway deployment, enrolled owner/device and scoped provider authorization without exposing secrets.",
+      "last_checked_at": "2026-12-10T19:13:45.102493+00:00",
+      "evidence_origin": "Current local acceptance and implementation snapshot",
+      "independent_work_continued": [
+        "Source inspection/reuse",
+        "Local acquired capability and restart/replay acceptance",
+        "Candidate Android UI and server regression preparation"
+      ]
+    },
+    {
+      "id": "PUBLICATION_SIGNING_KEY_NOT_CHECKED",
+      "status": "OPEN",
+      "reason": "Stable publication key availability and installed-app signer compatibility were not checked in this phase.",
+      "affected_tests": [
+        "T16",
+        "T26"
+      ],
+      "resolution": "Use existing secure signing configuration and compare actual candidate/package/certificate; do not generate a replacement identity silently.",
+      "last_checked_at": "2026-12-10T19:13:45.102493+00:00",
+      "evidence_origin": "Current local acceptance and implementation snapshot",
+      "independent_work_continued": [
+        "Source inspection/reuse",
+        "Local acquired capability and restart/replay acceptance",
+        "Candidate Android UI and server regression preparation"
+      ]
+    },
+    {
+      "id": "DIRECT_DRIVE_URL_IN_ANDROID_UNSUPPORTED",
+      "status": "OPEN",
+      "reason": "Current source workflow lists a configured server source mount. Pasting a Drive link into the APK does not yet download or ingest that remote source.",
+      "affected_tests": [
+        "T25"
+      ],
+      "resolution": "Implement a scoped authorized Drive adapter with URL/file-ID validation and metadata-first download; preserve originals.",
+      "last_checked_at": "2026-12-10T19:13:45.102493+00:00",
+      "evidence_origin": "Current local acceptance and implementation snapshot",
+      "independent_work_continued": [
+        "Source inspection/reuse",
+        "Local acquired capability and restart/replay acceptance",
+        "Candidate Android UI and server regression preparation"
+      ]
+    },
+    {
+      "id": "PRODUCTION_NOT_DEPLOYED",
+      "status": "OPEN",
+      "reason": "Current acquisition integration is a development/local acceptance candidate only.",
+      "affected_tests": [
+        "T08",
+        "T18",
+        "T26"
+      ],
+      "resolution": "Complete current regression/CI, verify an existing authorized staging target and deployment evidence before activation.",
+      "last_checked_at": "2026-12-10T19:13:45.102493+00:00",
+      "evidence_origin": "Current local acceptance and implementation snapshot",
+      "independent_work_continued": [
+        "Source inspection/reuse",
+        "Local acquired capability and restart/replay acceptance",
+        "Candidate Android UI and server regression preparation"
+      ]
+    },
+    {
+      "id": "CURRENT_FULL_REGRESSION_PENDING",
+      "status": "OPEN",
+      "reason": "Full server test suite and Android build were not final at manifest snapshot creation.",
+      "affected_tests": [
+        "T03",
+        "T11",
+        "T16",
+        "T20",
+        "T21",
+        "T22",
+        "T26"
+      ],
+      "resolution": "Record actual final regression and CI results after remaining assertions are resolved.",
+      "last_checked_at": "2026-12-10T19:13:45.102493+00:00",
+      "evidence_origin": "Current local acceptance and implementation snapshot",
+      "independent_work_continued": [
+        "Source inspection/reuse",
+        "Local acquired capability and restart/replay acceptance",
+        "Candidate Android UI and server regression preparation"
+      ]
+    },
+    {
+      "id": "SOURCE_RIGHTS_AND_LEGACY_RUNTIME_NOT_VERIFIED",
+      "status": "OPEN",
+      "reason": "File availability/name is not license, original-source match or working private engine proof.",
+      "affected_tests": [
+        "T02",
+        "T05",
+        "T06"
+      ],
+      "resolution": "Inspect each selected legacy source and license/provenance before runtime integration.",
+      "last_checked_at": "2026-12-10T19:13:45.102493+00:00",
+      "evidence_origin": "Current local acceptance and implementation snapshot",
+      "independent_work_continued": [
+        "Source inspection/reuse",
+        "Local acquired capability and restart/replay acceptance",
+        "Candidate Android UI and server regression preparation"
+      ]
+    },
+    {
+      "id": "BACKUP_AND_SECOND_INSTALL_NOT_EXECUTED",
+      "status": "OPEN",
+      "reason": "No encrypted restore or second authorized installation acceptance was performed.",
+      "affected_tests": [
+        "T23",
+        "T24"
+      ],
+      "resolution": "Run isolated encrypted backup/restore and separately enrolled target tests.",
+      "last_checked_at": "2026-12-10T19:13:45.102493+00:00",
+      "evidence_origin": "Current local acceptance and implementation snapshot",
+      "independent_work_continued": [
+        "Source inspection/reuse",
+        "Local acquired capability and restart/replay acceptance",
+        "Candidate Android UI and server regression preparation"
+      ]
+    },
+    {
+      "id": "CURRENT_DELIVERY_PENDING",
+      "status": "OPEN",
+      "reason": "This phase has not yet uploaded and redownload-verified new APK/evidence outputs.",
+      "affected_tests": [
+        "T13",
+        "T26"
+      ],
+      "resolution": "Use the existing Drive target sections; verify returned IDs and remote bytes against local SHA-256.",
+      "last_checked_at": "2026-12-10T19:13:45.102493+00:00",
+      "evidence_origin": "Current local acceptance and implementation snapshot",
+      "independent_work_continued": [
+        "Source inspection/reuse",
+        "Local acquired capability and restart/replay acceptance",
+        "Candidate Android UI and server regression preparation"
+      ]
+    }
+  ],
+  "all_requirements_completed": false
+}

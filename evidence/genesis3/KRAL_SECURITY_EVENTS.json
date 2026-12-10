@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "project": "KRAL GENESIS 3.0",
+  "owner_declaration": "Mehmet",
+  "generated_at": "2026-12-10T19:13:45.102493+00:00",
+  "status": "IMPLEMENTATION_IN_PROGRESS",
+  "base_commit": "a9682ab135bff94d598b70815a3a60332aa77096",
+  "candidate_commit": null,
+  "candidate_branch": "integration/kral-genesis3-unified-20261210",
+  "candidate_worktree_uncommitted": true,
+  "production_acceptance": false,
+  "evidence_scope": "isolated-local-source-acquisition",
+  "evidence_reference": {
+    "path": "local-acceptance.json",
+    "delivery_location": "pending evidence bundle",
+    "sha256": "e3c6ff1d49dbc8047baa04186f8fd381644f13a10631005a961cb0dd3ad93900",
+    "environment": "isolated-local-files-sqlite",
+    "source_script": "scripts/genesis3_acceptance.py",
+    "execution_scope": "Real local filesystem and SQLite, real supplied APK bytes and synthetic filter/adapter fixtures; no physical phone or provider request."
+  },
+  "verification_policy": "A stored successful receipt is historical evidence; current activation, source availability, CI, device and provider acceptance are tracked separately.",
+  "events": [
+    {
+      "seq": 1,
+      "record": "{\"at\":1796929984,\"code\":\"ADAPTER_ACTIVATED\",\"kind\":\"acquisition\",\"reference\":\"reviewed_adapter_py-acquire\"}",
+      "previous_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "sha256": "a131f31e2bda3208f619ed42452c8cf5decf089fe877a3b105f3ec5e4eeb828b",
+      "parsed_event": {
+        "at": 1796929984,
+        "code": "ADAPTER_ACTIVATED",
+        "kind": "acquisition",
+        "reference": "reviewed_adapter_py-acquire"
+      },
+      "environment": "isolated local acceptance fixture"
+    },
+    {
+      "seq": 2,
+      "record": "{\"at\":1796929984,\"code\":\"ADAPTER_ACTIVATED\",\"kind\":\"acquisition\",\"reference\":\"filter_json-acquire\"}",
+      "previous_sha256": "a131f31e2bda3208f619ed42452c8cf5decf089fe877a3b105f3ec5e4eeb828b",
+      "sha256": "db3827dcf6d3ad4df1b3cc907d77e3c7d4363baeb28e057b23732920ea0fabf1",
+      "parsed_event": {
+        "at": 1796929984,
+        "code": "ADAPTER_ACTIVATED",
+        "kind": "acquisition",
+        "reference": "filter_json-acquire"
+      },
+      "environment": "isolated local acceptance fixture"
+    },
+    {
+      "seq": 3,
+      "record": "{\"at\":1796929984,\"code\":\"OUTPUT_VERIFIED\",\"kind\":\"task\",\"reference\":\"7706d4be9a07427fb551f082b0c4adff\"}",
+      "previous_sha256": "db3827dcf6d3ad4df1b3cc907d77e3c7d4363baeb28e057b23732920ea0fabf1",
+      "sha256": "5f9509a2cf21c168961e318886be2f0ca55f9e4226ae443190fe19cb5855d789",
+      "parsed_event": {
+        "at": 1796929984,
+        "code": "OUTPUT_VERIFIED",
+        "kind": "task",
+        "reference": "7706d4be9a07427fb551f082b0c4adff"
+      },
+      "environment": "isolated local acceptance fixture"
+    },
+    {
+      "seq": 4,
+      "record": "{\"at\":1796929984,\"code\":\"OUTPUT_VERIFIED\",\"kind\":\"task\",\"reference\":\"82395f04d90346f692984d6db9075ed7\"}",
+      "previous_sha256": "5f9509a2cf21c168961e318886be2f0ca55f9e4226ae443190fe19cb5855d789",
+      "sha256": "47211444215857d1c8d820fc7d712497bc3605f82326dbba3c14366542e41035",
+      "parsed_event": {
+        "at": 1796929984,
+        "code": "OUTPUT_VERIFIED",
+        "kind": "task",
+        "reference": "82395f04d90346f692984d6db9075ed7"
+      },
+      "environment": "isolated local acceptance fixture"
+    },
+    {
+      "seq": 5,
+      "record": "{\"at\":1796929984,\"code\":\"OUTPUT_VERIFIED\",\"kind\":\"task\",\"reference\":\"290f8a57a3604db7863b3425b8b47fb3\"}",
+      "previous_sha256": "47211444215857d1c8d820fc7d712497bc3605f82326dbba3c14366542e41035",
+      "sha256": "6030a6ad474c8185e5c0b99eda80d320203e98f823eca49bf022b100cf4c1462",
+      "parsed_event": {
+        "at": 1796929984,
+        "code": "OUTPUT_VERIFIED",
+        "kind": "task",
+        "reference": "290f8a57a3604db7863b3425b8b47fb3"
+      },
+      "environment": "isolated local acceptance fixture"
+    },
+    {
+      "seq": 6,
+      "record": "{\"at\":1796929984,\"code\":\"OUTPUT_VERIFIED\",\"kind\":\"task\",\"reference\":\"ae9369afc933407d8e49c78c2541e109\"}",
+      "previous_sha256": "6030a6ad474c8185e5c0b99eda80d320203e98f823eca49bf022b100cf4c1462",
+      "sha256": "e57e8034aedc001d21d4c3aeea53a09624e5252d805fb907ebf2d4b8c932ba1d",
+      "parsed_event": {
+        "at": 1796929984,
+        "code": "OUTPUT_VERIFIED",
+        "kind": "task",
+        "reference": "ae9369afc933407d8e49c78c2541e109"
+      },
+      "environment": "isolated local acceptance fixture"
+    }
+  ],
+  "chain_recomputed_from_captured_records": true,
+  "chain_valid": true,
+  "chain_last_sha256": "e57e8034aedc001d21d4c3aeea53a09624e5252d805fb907ebf2d4b8c932ba1d",
+  "integrity_limits": "A local unkeyed hash chain detects inconsistent edits relative to a retained trusted head; it is not an external immutable audit log or proof against a privileged database rewrite.",
+  "attack_detection_reported": false,
+  "targeted_security_regressions": {
+    "status": "PENDING_CURRENT_FULL_SUITE",
+    "files": [
+      "server/tests/test_acquisition_security_review.py",
+      "server/tests/test_acquisition_http.py",
+      "server/tests/test_owner_source_path_pin.py"
+    ]
+  },
+  "secret_values_recorded": false
+}

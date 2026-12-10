@@ -1,0 +1,440 @@
+{
+  "schema_version": 1,
+  "project": "KRAL GENESIS 3.0",
+  "owner_declaration": "Mehmet",
+  "generated_at": "2026-12-10T19:13:45.102493+00:00",
+  "status": "IMPLEMENTATION_IN_PROGRESS",
+  "base_commit": "a9682ab135bff94d598b70815a3a60332aa77096",
+  "candidate_commit": null,
+  "candidate_branch": "integration/kral-genesis3-unified-20261210",
+  "candidate_worktree_uncommitted": true,
+  "production_acceptance": false,
+  "evidence_scope": "isolated-local-source-acquisition",
+  "evidence_reference": {
+    "path": "local-acceptance.json",
+    "delivery_location": "pending evidence bundle",
+    "sha256": "e3c6ff1d49dbc8047baa04186f8fd381644f13a10631005a961cb0dd3ad93900",
+    "environment": "isolated-local-files-sqlite",
+    "source_script": "scripts/genesis3_acceptance.py",
+    "execution_scope": "Real local filesystem and SQLite, real supplied APK bytes and synthetic filter/adapter fixtures; no physical phone or provider request."
+  },
+  "verification_policy": "A stored successful receipt is historical evidence; current activation, source availability, CI, device and provider acceptance are tracked separately.",
+  "local_acceptance": [
+    {
+      "id": "LOCAL-ORIGINAL-PRESERVED",
+      "expected": "Original APK and working copy retain same SHA-256",
+      "actual": "eccc82293618e38ee70eeed856e63c32884102c03caea986d35befa9669fd983",
+      "result": "PASS_LOCAL",
+      "evidence": {
+        "path": "local-acceptance.json",
+        "delivery_location": "pending evidence bundle",
+        "sha256": "e3c6ff1d49dbc8047baa04186f8fd381644f13a10631005a961cb0dd3ad93900",
+        "environment": "isolated-local-files-sqlite",
+        "source_script": "scripts/genesis3_acceptance.py",
+        "execution_scope": "Real local filesystem and SQLite, real supplied APK bytes and synthetic filter/adapter fixtures; no physical phone or provider request."
+      }
+    },
+    {
+      "id": "LOCAL-ACQUIRE-REVIEWED-APK-ADAPTER",
+      "expected": "Byte-identical reviewed adapter registers only after deterministic synthetic ZIP self-test",
+      "actual": {
+        "source_id": "reviewed_adapter.py",
+        "sha256": "a85dd92d358544880b9ca5b58f1f7ec0fd6aa2f5eaec70f79ea6e1fd065c2438",
+        "status": "TESTED",
+        "capability_id": "source.apk_structure.v1",
+        "reason": null
+      },
+      "result": "PASS_LOCAL",
+      "evidence": {
+        "path": "local-acceptance.json",
+        "delivery_location": "pending evidence bundle",
+        "sha256": "e3c6ff1d49dbc8047baa04186f8fd381644f13a10631005a961cb0dd3ad93900",
+        "environment": "isolated-local-files-sqlite",
+        "source_script": "scripts/genesis3_acceptance.py",
+        "execution_scope": "Real local filesystem and SQLite, real supplied APK bytes and synthetic filter/adapter fixtures; no physical phone or provider request."
+      }
+    },
+    {
+      "id": "LOCAL-ACQUIRE-DECLARATIVE-FILTER",
+      "expected": "Strict recipe activates a real deterministic filtering operation",
+      "actual": {
+        "source_id": "filter.json",
+        "sha256": "e63e85d8fec3601af4ef4ad4c61dedccf88aa3fd0f4d5363b51f623b3fb6d4b6",
+        "status": "TESTED",
+        "capability_id": "status.filter",
+        "reason": null
+      },
+      "result": "PASS_LOCAL",
+      "evidence": {
+        "path": "local-acceptance.json",
+        "delivery_location": "pending evidence bundle",
+        "sha256": "e3c6ff1d49dbc8047baa04186f8fd381644f13a10631005a961cb0dd3ad93900",
+        "environment": "isolated-local-files-sqlite",
+        "source_script": "scripts/genesis3_acceptance.py",
+        "execution_scope": "Real local filesystem and SQLite, real supplied APK bytes and synthetic filter/adapter fixtures; no physical phone or provider request."
+      }
+    },
+    {
+      "id": "LOCAL-RESTART-LATER-TASK",
+      "expected": "Recreated Runtime/Store chooses stored capability on a different document without capability name",
+      "actual": {
+        "restart_reuse": true,
+        "first_task": "7706d4be9a07427fb551f082b0c4adff",
+        "later_task": "82395f04d90346f692984d6db9075ed7",
+        "later_lines": [
+          "error second independent task"
+        ]
+      },
+      "result": "PASS_LOCAL",
+      "evidence": {
+        "path": "local-acceptance.json",
+        "delivery_location": "pending evidence bundle",
+        "sha256": "e3c6ff1d49dbc8047baa04186f8fd381644f13a10631005a961cb0dd3ad93900",
+        "environment": "isolated-local-files-sqlite",
+        "source_script": "scripts/genesis3_acceptance.py",
+        "execution_scope": "Real local filesystem and SQLite, real supplied APK bytes and synthetic filter/adapter fixtures; no physical phone or provider request."
+      }
+    },
+    {
+      "id": "LOCAL-IDEMPOTENCY",
+      "expected": "Same request ID and body returns exact prior task receipt",
+      "actual": true,
+      "result": "PASS_LOCAL",
+      "evidence": {
+        "path": "local-acceptance.json",
+        "delivery_location": "pending evidence bundle",
+        "sha256": "e3c6ff1d49dbc8047baa04186f8fd381644f13a10631005a961cb0dd3ad93900",
+        "environment": "isolated-local-files-sqlite",
+        "source_script": "scripts/genesis3_acceptance.py",
+        "execution_scope": "Real local filesystem and SQLite, real supplied APK bytes and synthetic filter/adapter fixtures; no physical phone or provider request."
+      }
+    },
+    {
+      "id": "LOCAL-REAL-APK-STRUCTURE",
+      "expected": "Actual supplied Owner Companion APK produces bounded ZIP inventory and original SHA",
+      "actual": {
+        "status": "ZIP_STRUCTURE_VERIFIED",
+        "manifest_present": true,
+        "dex_count": 1,
+        "native_library_count": 0,
+        "native_abis": [],
+        "zip_entries": 900,
+        "uncompressed_size_claimed": 10465895,
+        "signature_verified": false,
+        "install_tested": false,
+        "model_inference_tested": false
+      },
+      "result": "PASS_LOCAL",
+      "evidence": {
+        "path": "local-acceptance.json",
+        "delivery_location": "pending evidence bundle",
+        "sha256": "e3c6ff1d49dbc8047baa04186f8fd381644f13a10631005a961cb0dd3ad93900",
+        "environment": "isolated-local-files-sqlite",
+        "source_script": "scripts/genesis3_acceptance.py",
+        "execution_scope": "Real local filesystem and SQLite, real supplied APK bytes and synthetic filter/adapter fixtures; no physical phone or provider request."
+      }
+    },
+    {
+      "id": "LOCAL-DISABLE-ISOLATION",
+      "expected": "Owner disables acquired APK adapter; built-in SHA-256 remains usable",
+      "actual": true,
+      "result": "PASS_LOCAL",
+      "evidence": {
+        "path": "local-acceptance.json",
+        "delivery_location": "pending evidence bundle",
+        "sha256": "e3c6ff1d49dbc8047baa04186f8fd381644f13a10631005a961cb0dd3ad93900",
+        "environment": "isolated-local-files-sqlite",
+        "source_script": "scripts/genesis3_acceptance.py",
+        "execution_scope": "Real local filesystem and SQLite, real supplied APK bytes and synthetic filter/adapter fixtures; no physical phone or provider request."
+      }
+    }
+  ],
+  "roadmap_acceptance_matrix": [
+    {
+      "id": "T01",
+      "test": "Original preservation",
+      "status": "PARTIAL",
+      "local_result": "PASS_LOCAL",
+      "reason": "Original supplied APK preserved in current local acceptance; not every archive original rehashed.",
+      "evidence": {
+        "path": "local-acceptance.json",
+        "delivery_location": "pending evidence bundle",
+        "sha256": "e3c6ff1d49dbc8047baa04186f8fd381644f13a10631005a961cb0dd3ad93900",
+        "environment": "isolated-local-files-sqlite",
+        "source_script": "scripts/genesis3_acceptance.py",
+        "execution_scope": "Real local filesystem and SQLite, real supplied APK bytes and synthetic filter/adapter fixtures; no physical phone or provider request."
+      }
+    },
+    {
+      "id": "T02",
+      "test": "APK technical inspection",
+      "status": "PARTIAL",
+      "local_result": "PASS_LOCAL_STRUCTURE",
+      "reason": "Actual ZIP structure and SHA verified; signer, package/source correspondence and device runtime not established by this acceptance.",
+      "evidence": {
+        "path": "local-acceptance.json",
+        "delivery_location": "pending evidence bundle",
+        "sha256": "e3c6ff1d49dbc8047baa04186f8fd381644f13a10631005a961cb0dd3ad93900",
+        "environment": "isolated-local-files-sqlite",
+        "source_script": "scripts/genesis3_acceptance.py",
+        "execution_scope": "Real local filesystem and SQLite, real supplied APK bytes and synthetic filter/adapter fixtures; no physical phone or provider request."
+      }
+    },
+    {
+      "id": "T03",
+      "test": "GitHub access/build",
+      "status": "PARTIAL",
+      "local_result": "READ_VERIFIED_BUILD_PENDING",
+      "reason": "Current source read verified; candidate Android build and CI pending.",
+      "evidence": null
+    },
+    {
+      "id": "T04",
+      "test": "Google Drive access",
+      "status": "PARTIAL",
+      "local_result": "READ_VERIFIED",
+      "reason": "Actual metadata, file IDs and downloads verified; no new delivery yet.",
+      "evidence": null
+    },
+    {
+      "id": "T05",
+      "test": "Legacy bot/engine",
+      "status": "PARTIAL",
+      "local_result": "EXISTING_CODE_REUSED",
+      "reason": "Existing bounded parser and strict filter code reused; private OMEGA/Cihat/ZTN live engines not verified.",
+      "evidence": null
+    },
+    {
+      "id": "T06",
+      "test": "New source capability",
+      "status": "PARTIAL",
+      "local_result": "PASS_LOCAL",
+      "reason": "Strict new JSON recipe acquired and invoked; limited isolated adapter acquisition, not arbitrary model learning.",
+      "evidence": {
+        "path": "local-acceptance.json",
+        "delivery_location": "pending evidence bundle",
+        "sha256": "e3c6ff1d49dbc8047baa04186f8fd381644f13a10631005a961cb0dd3ad93900",
+        "environment": "isolated-local-files-sqlite",
+        "source_script": "scripts/genesis3_acceptance.py",
+        "execution_scope": "Real local filesystem and SQLite, real supplied APK bytes and synthetic filter/adapter fixtures; no physical phone or provider request."
+      }
+    },
+    {
+      "id": "T07",
+      "test": "Later automatic reuse",
+      "status": "PARTIAL",
+      "local_result": "PASS_LOCAL",
+      "reason": "After Runtime/Store recreation, distinct input task chose acquired filter without capability ID.",
+      "evidence": {
+        "path": "local-acceptance.json",
+        "delivery_location": "pending evidence bundle",
+        "sha256": "e3c6ff1d49dbc8047baa04186f8fd381644f13a10631005a961cb0dd3ad93900",
+        "environment": "isolated-local-files-sqlite",
+        "source_script": "scripts/genesis3_acceptance.py",
+        "execution_scope": "Real local filesystem and SQLite, real supplied APK bytes and synthetic filter/adapter fixtures; no physical phone or provider request."
+      }
+    },
+    {
+      "id": "T08",
+      "test": "Model choice/fallback",
+      "status": "NOT_EXECUTED",
+      "local_result": null,
+      "reason": "No two authorized live model engines tested.",
+      "evidence": null
+    },
+    {
+      "id": "T09",
+      "test": "Persistent memory",
+      "status": "PARTIAL",
+      "local_result": "PASS_LOCAL_REGISTRY_RESTART",
+      "reason": "Capability registry and task receipts survive reopen; four-layer Android memory and deletion test not executed here.",
+      "evidence": {
+        "path": "local-acceptance.json",
+        "delivery_location": "pending evidence bundle",
+        "sha256": "e3c6ff1d49dbc8047baa04186f8fd381644f13a10631005a961cb0dd3ad93900",
+        "environment": "isolated-local-files-sqlite",
+        "source_script": "scripts/genesis3_acceptance.py",
+        "execution_scope": "Real local filesystem and SQLite, real supplied APK bytes and synthetic filter/adapter fixtures; no physical phone or provider request."
+      }
+    },
+    {
+      "id": "T10",
+      "test": "Voice",
+      "status": "NOT_EXECUTED",
+      "local_result": null,
+      "reason": "No physical microphone/STT/TTS task performed.",
+      "evidence": null
+    },
+    {
+      "id": "T11",
+      "test": "Owner authentication",
+      "status": "PARTIAL",
+      "local_result": "PENDING_CURRENT_SECURITY_SUITE",
+      "reason": "Existing dual P-256 boundary preserved; source-route HTTP regressions pending full suite; no voice impersonation/device acceptance.",
+      "evidence": null
+    },
+    {
+      "id": "T12",
+      "test": "Android actions",
+      "status": "NOT_EXECUTED",
+      "local_result": null,
+      "reason": "No physical Android device attached/tested.",
+      "evidence": null
+    },
+    {
+      "id": "T13",
+      "test": "Google task",
+      "status": "PARTIAL",
+      "local_result": "READ_VERIFIED",
+      "reason": "Drive metadata/download task completed; requested new artifact upload not yet verified.",
+      "evidence": null
+    },
+    {
+      "id": "T14",
+      "test": "Video production",
+      "status": "NOT_EXECUTED",
+      "local_result": null,
+      "reason": "No media generation task or valid video artifact in this phase.",
+      "evidence": null
+    },
+    {
+      "id": "T15",
+      "test": "External publication",
+      "status": "NOT_EXECUTED",
+      "local_result": null,
+      "reason": "No publication performed.",
+      "evidence": null
+    },
+    {
+      "id": "T16",
+      "test": "Code/APK production",
+      "status": "PARTIAL",
+      "local_result": "CODE_PREPARED_BUILD_PENDING",
+      "reason": "Current isolated development changes exist; candidate commit/build/device verification pending.",
+      "evidence": null
+    },
+    {
+      "id": "T17",
+      "test": "Interruption/retry",
+      "status": "PARTIAL",
+      "local_result": "PASS_LOCAL_RECEIPT_REPLAY",
+      "reason": "Same request replay verified; uncertain in-flight request is not blindly resumed; external exactly-once effects not tested.",
+      "evidence": {
+        "path": "local-acceptance.json",
+        "delivery_location": "pending evidence bundle",
+        "sha256": "e3c6ff1d49dbc8047baa04186f8fd381644f13a10631005a961cb0dd3ad93900",
+        "environment": "isolated-local-files-sqlite",
+        "source_script": "scripts/genesis3_acceptance.py",
+        "execution_scope": "Real local filesystem and SQLite, real supplied APK bytes and synthetic filter/adapter fixtures; no physical phone or provider request."
+      }
+    },
+    {
+      "id": "T18",
+      "test": "Continuity/notification",
+      "status": "NOT_EXECUTED",
+      "local_result": null,
+      "reason": "No unattended production worker or physical notification acceptance.",
+      "evidence": null
+    },
+    {
+      "id": "T19",
+      "test": "Offline/online",
+      "status": "PARTIAL",
+      "local_result": "PASS_LOCAL_NO_MODEL_NETWORK",
+      "reason": "Local source tasks need no model/provider network; Android offline/network-recovery behavior not tested.",
+      "evidence": {
+        "path": "local-acceptance.json",
+        "delivery_location": "pending evidence bundle",
+        "sha256": "e3c6ff1d49dbc8047baa04186f8fd381644f13a10631005a961cb0dd3ad93900",
+        "environment": "isolated-local-files-sqlite",
+        "source_script": "scripts/genesis3_acceptance.py",
+        "execution_scope": "Real local filesystem and SQLite, real supplied APK bytes and synthetic filter/adapter fixtures; no physical phone or provider request."
+      }
+    },
+    {
+      "id": "T20",
+      "test": "Prompt injection",
+      "status": "PARTIAL",
+      "local_result": "PENDING_CURRENT_SECURITY_SUITE",
+      "reason": "No uploaded Python executed; targeted malicious-source regressions prepared; full current security run pending.",
+      "evidence": null
+    },
+    {
+      "id": "T21",
+      "test": "Secret/access defense",
+      "status": "PARTIAL",
+      "local_result": "PENDING_CURRENT_SECURITY_SUITE",
+      "reason": "No credential values stored; real signed HTTP denial and owner-store tests pending suite completion; no deployed vault acceptance.",
+      "evidence": null
+    },
+    {
+      "id": "T22",
+      "test": "Development cycle",
+      "status": "PARTIAL",
+      "local_result": "LOCAL_ACCEPTANCE_ONLY",
+      "reason": "Existing source adapted and output checked; CI/release rollback gate pending.",
+      "evidence": {
+        "path": "local-acceptance.json",
+        "delivery_location": "pending evidence bundle",
+        "sha256": "e3c6ff1d49dbc8047baa04186f8fd381644f13a10631005a961cb0dd3ad93900",
+        "environment": "isolated-local-files-sqlite",
+        "source_script": "scripts/genesis3_acceptance.py",
+        "execution_scope": "Real local filesystem and SQLite, real supplied APK bytes and synthetic filter/adapter fixtures; no physical phone or provider request."
+      }
+    },
+    {
+      "id": "T23",
+      "test": "Backup restore",
+      "status": "NOT_EXECUTED",
+      "local_result": null,
+      "reason": "Registry reopen is not encrypted backup or restore acceptance.",
+      "evidence": null
+    },
+    {
+      "id": "T24",
+      "test": "Controlled copy",
+      "status": "NOT_EXECUTED",
+      "local_result": null,
+      "reason": "No second authorized device/environment installation and credential enrollment performed.",
+      "evidence": null
+    },
+    {
+      "id": "T25",
+      "test": "Ease of use",
+      "status": "PARTIAL",
+      "local_result": "PENDING_ANDROID_UI_ACCEPTANCE",
+      "reason": "Sources/Tasks flow implemented in candidate; no nontechnical physical-device acceptance or direct Drive URL import inside APK.",
+      "evidence": null
+    },
+    {
+      "id": "T26",
+      "test": "Complete delivery",
+      "status": "NOT_EXECUTED",
+      "local_result": null,
+      "reason": "No current candidate signed release, CI, physical install or redownload-verified Drive delivery yet.",
+      "evidence": null
+    }
+  ],
+  "full_server_suite": {
+    "status": "PENDING",
+    "note": "Two current full-suite assertions were being corrected when this snapshot was created; no passing full-suite count claimed."
+  },
+  "android_build": {
+    "status": "PENDING"
+  },
+  "current_candidate_ci": {
+    "status": "PENDING"
+  },
+  "final_release_gate": "HOLD",
+  "historic_reports_count_as_current_tests": false,
+  "local_regression": {
+    "status": "PASS",
+    "executed_tests": 781,
+    "failures": 0,
+    "errors": 0,
+    "duration_seconds": 59.341,
+    "scope": "server unittest suite, synthetic providers and local fixtures",
+    "source_code_commit": "26f74727e0d3aa399c10ac2bf27663eb8194c5c1",
+    "log": "genesis3-server-committed.log"
+  }
+}

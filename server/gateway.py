@@ -359,6 +359,9 @@ class Store:
             row = db.execute("SELECT owner_id,public_key_sha256 FROM owner_binding WHERE singleton=1").fetchone()
             if row is None:
                 populated = db.execute("SELECT EXISTS(SELECT 1 FROM chat) OR EXISTS(SELECT 1 FROM memory)").fetchone()[0]
+                for table in ("kral_sources", "kral_capabilities", "kral_tasks", "capability"):
+                    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
+                        populated = populated or db.execute("SELECT EXISTS(SELECT 1 FROM " + table + ")").fetchone()[0]
                 if populated:
                     raise Denied("UNBOUND_EXISTING_STORE_REQUIRES_OWNER_MIGRATION", 503)
                 db.execute("INSERT INTO owner_binding VALUES(1,?,?)", (owner_id, public_key_sha256))
@@ -425,6 +428,17 @@ class Gateway:
         self.rtdn_inflight = threading.BoundedSemaphore(4)
         self.execution_slots = threading.BoundedSemaphore(4)
         self.tasks = task_runtime.TaskManager(store, self.provider, self.execution_slots)
+        self._source_runtime = None
+
+    def source_runtime(self):
+        from .acquisition import Runtime, AcquisitionDenied
+        root = os.getenv("KRAL_SOURCE_ROOT", "")
+        if not root:
+            raise AcquisitionDenied("SOURCE_ROOT_NOT_CONFIGURED")
+        with self.lock:
+            if self._source_runtime is None or self._source_runtime.root != root:
+                self._source_runtime = Runtime(self.store, root)
+            return self._source_runtime
 
     def verified_models(self, *, deadline=None):
         local_deadline = time.monotonic() + CHAT_PREPARATION_BUDGET
@@ -634,6 +648,22 @@ class Gateway:
         )
 
     def route(self, path, data, *, request_deadline=None, authenticated_owner_id=None):
+        if path in {PREFIX + name for name in ("sources", "sources/acquisition", "sources/tasks")}:
+            from .acquisition import AcquisitionDenied
+            from .source_owner_tool import SourceInspectionDenied
+            try:
+                if path == PREFIX + "sources" and not (
+                    data == {"action": "list"} or
+                    (set(data) == {"action", "source_id"} and data.get("action") == "inspect")
+                ):
+                    raise AcquisitionDenied("SOURCE_FIELDS_DENIED")
+                runtime = self.source_runtime()
+                return {PREFIX + "sources": runtime.sources,
+                        PREFIX + "sources/acquisition": runtime.acquire,
+                        PREFIX + "sources/tasks": runtime.tasks}[path](data)
+            except (AcquisitionDenied, SourceInspectionDenied) as error:
+                code = str(error)
+                raise Denied(code, 503 if code == "SOURCE_ROOT_NOT_CONFIGURED" else 409) from None
         if path in (PREFIX + "play/account", PREFIX + "play/verify"):
             # The outer HTTP handler verifies owner+device signatures and nonce
             # before passing an authenticated identity. Never trust JSON owner_id.
@@ -926,7 +956,7 @@ def handler_for(gateway, *, panel_health_origin=None):
                     return self.handle_play_rtdn()
                 if self.path in (email_otp.REQUEST_PATH, email_otp.VERIFY_PATH):
                     return self.handle_otp()
-                if self.path not in {PREFIX + p for p in ("chat", "models", "models/catalog", "history", "memory", "workers", "tasks", "tasks/status", "tasks/cancel", "tasks/approve", "play/account", "play/verify")}:
+                if self.path not in {PREFIX + p for p in ("chat", "models", "models/catalog", "history", "memory", "workers", "tasks", "tasks/status", "tasks/cancel", "tasks/approve", "sources", "sources/acquisition", "sources/tasks", "play/account", "play/verify")}:
                     raise Denied("ROUTE_NOT_FOUND", 404)
                 if self.headers.get("Transfer-Encoding") or len(self.headers.get_all("Content-Length", [])) != 1:
                     raise Denied("BODY_LENGTH_REQUIRED", 411)

@@ -1,0 +1,189 @@
+{
+  "schema": "kral.reused_sources.v1",
+  "scope": "Read-only source listing, byte verification, bounded APK ZIP structure and owner-enabled declarative text.filter_lines lifecycle; no uploaded code execution, package signature or device runtime claim",
+  "authorization": "User-directed reuse of existing source in the user-specified GitHub repository; repository access does not independently prove legal title",
+  "records": [
+    {
+      "source_repository": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan",
+      "source_commit": "1bbe8f55d67ad60512ecfda57689f7230028507f",
+      "source_path": "server/resource_discovery.py",
+      "original_sha256": "3f1cfe50594ecd1f0583331a7333586a884918a479f0c0fbaa3d6ebbb6ceaecc",
+      "derived_path": "server/resource_discovery.py",
+      "derived_sha256": "d18940c62eab2cb369175a36046fed8ecc8795395abb2a957dde24d2d8bc10b0",
+      "modified": true,
+      "changes": [
+        "Batch hash and APK inspection share one anchored no-follow descriptor",
+        "Bound reads to initial size plus one and reject non-integer budgets"
+      ],
+      "source_url": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan/blob/1bbe8f55d67ad60512ecfda57689f7230028507f/server/resource_discovery.py"
+    },
+    {
+      "source_repository": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan",
+      "source_commit": "1bbe8f55d67ad60512ecfda57689f7230028507f",
+      "source_path": "server/apk_static_inventory.py",
+      "original_sha256": "a4042d4c3f91d95b20a82f01eec9cd7ffa33251a002eb45cf9f8e805411f7021",
+      "derived_path": "server/apk_static_inventory.py",
+      "derived_sha256": "a85dd92d358544880b9ca5b58f1f7ec0fd6aa2f5eaec70f79ea6e1fd065c2438",
+      "modified": true,
+      "changes": [
+        "Bound APK source hashing by initial size plus one and explicit file limit",
+        "Reject non-integer limits and use nonblocking file opens"
+      ],
+      "source_url": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan/blob/1bbe8f55d67ad60512ecfda57689f7230028507f/server/apk_static_inventory.py"
+    },
+    {
+      "source_repository": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan",
+      "source_commit": "1bbe8f55d67ad60512ecfda57689f7230028507f",
+      "source_path": "server/source_owner_tool.py",
+      "original_sha256": "6dfe7a36bffbc26fbac74b2c4b603dedb5852f1b6b7b0808f5aa216c1b0beef6",
+      "derived_path": "server/source_owner_tool.py",
+      "derived_sha256": "e285c6f400df6279ce9c2a8ca0b21eeec65699aedace1f8bc0b858ab22057bfc",
+      "modified": true,
+      "changes": [
+        "Optional include_apk_structure=False supports hash-only baseline",
+        "Bound source hash reads by initial size plus one",
+        "Forward max_file_bytes to pinned APK inspector"
+      ],
+      "source_url": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan/blob/1bbe8f55d67ad60512ecfda57689f7230028507f/server/source_owner_tool.py"
+    },
+    {
+      "source_repository": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan",
+      "source_commit": "1bbe8f55d67ad60512ecfda57689f7230028507f",
+      "source_path": "server/source_owner_list.py",
+      "original_sha256": "c93b4db04e47c08d412e42dd65cb3c07ab2818ead29ce1543c69e9901729cce4",
+      "derived_path": "server/source_owner_list.py",
+      "derived_sha256": "c93b4db04e47c08d412e42dd65cb3c07ab2818ead29ce1543c69e9901729cce4",
+      "modified": false,
+      "changes": [],
+      "source_url": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan/blob/1bbe8f55d67ad60512ecfda57689f7230028507f/server/source_owner_list.py"
+    },
+    {
+      "source_repository": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan",
+      "source_commit": "1bbe8f55d67ad60512ecfda57689f7230028507f",
+      "source_path": "server/tests/test_resource_discovery.py",
+      "original_sha256": "f0f3860d8a4741aa61d6137d2502c4803d009255ee9e30f9f815563da55679ea",
+      "derived_path": "server/tests/test_resource_discovery.py",
+      "derived_sha256": "791253b5ed98340810c9f5350836c57f890ac003205c5ed7b66300d4fdbc52a6",
+      "modified": true,
+      "changes": [
+        "Add intermediate-directory swap, same-inode APK parsing and invalid-limit regressions"
+      ],
+      "source_url": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan/blob/1bbe8f55d67ad60512ecfda57689f7230028507f/server/tests/test_resource_discovery.py"
+    },
+    {
+      "source_repository": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan",
+      "source_commit": "1bbe8f55d67ad60512ecfda57689f7230028507f",
+      "source_path": "server/tests/test_apk_static_inventory.py",
+      "original_sha256": "29f2c094ced337af1260a116ee03d912274c44ff1004d923eb3969773d2411b7",
+      "derived_path": "server/tests/test_apk_static_inventory.py",
+      "derived_sha256": "adc1b1cd99fc883a99f11142403719ca720670abdb81ca092dcdd7f3cbfef403",
+      "modified": true,
+      "changes": [
+        "Add oversize, continuously growing file and malformed-limit regressions"
+      ],
+      "source_url": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan/blob/1bbe8f55d67ad60512ecfda57689f7230028507f/server/tests/test_apk_static_inventory.py"
+    },
+    {
+      "source_repository": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan",
+      "source_commit": "1bbe8f55d67ad60512ecfda57689f7230028507f",
+      "source_path": "server/tests/test_owner_source_path_pin.py",
+      "original_sha256": "bcfd3598adbca485d428323984e42b518aafa52d06dab67e991b06b4fd012805",
+      "derived_path": "server/tests/test_owner_source_path_pin.py",
+      "derived_sha256": "04f0f09d1496a5d0ac5b6cf9c625207b4cbc74e9875b9499ece51335d195550c",
+      "modified": true,
+      "changes": [
+        "Pass bounded inspector options through directory-swap test wrapper"
+      ],
+      "source_url": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan/blob/1bbe8f55d67ad60512ecfda57689f7230028507f/server/tests/test_owner_source_path_pin.py"
+    },
+    {
+      "source_repository": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan",
+      "source_commit": "1bbe8f55d67ad60512ecfda57689f7230028507f",
+      "source_path": "server/tests/test_source_owner_list.py",
+      "original_sha256": "79da54aaccd1c2302e462fb4f31d8f233ad05f6a82d9c33a66724e91dc9a8b5a",
+      "derived_path": "server/tests/test_source_owner_list.py",
+      "derived_sha256": "bdf3b2fc152f85c217a19befdf5c226e11079ceac69445ccadc709da5952f77c",
+      "modified": true,
+      "changes": [
+        "Use current stdlib ThreadingHTTPServer fixture; preserve signed HTTP and replay assertions",
+        "Use real temporary owner Store for current Gateway initialization"
+      ],
+      "source_url": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan/blob/1bbe8f55d67ad60512ecfda57689f7230028507f/server/tests/test_source_owner_list.py"
+    },
+    {
+      "source_repository": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan",
+      "source_commit": "1bbe8f55d67ad60512ecfda57689f7230028507f",
+      "source_path": "server/tests/test_source_owner_tool.py",
+      "original_sha256": "66a5787220341d6c8fa3e94713ab6ffd3e4256809c126bd884317a505e83c161",
+      "derived_path": "server/tests/test_source_owner_tool.py",
+      "derived_sha256": "ffe0ce932cb6e8fdc3445bb3fa8e0816f8f2b717577abba15a91ba05de5343b6",
+      "modified": true,
+      "changes": [
+        "Use current stdlib ThreadingHTTPServer fixture; preserve protected route assertions",
+        "Test hash-only inspection bypasses adapter and rejects invalid flag",
+        "Use real temporary owner Store for current Gateway initialization"
+      ],
+      "source_url": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan/blob/1bbe8f55d67ad60512ecfda57689f7230028507f/server/tests/test_source_owner_tool.py"
+    },
+    {
+      "source_repository": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan",
+      "source_commit": "3535b13d72be438e586894d7a8e81923aac87276",
+      "source_path": "server/capability_lifecycle.py",
+      "original_sha256": "c9f8ef2cbd25fdb6108b13fca9bf61904a57c4e4cb4b5276d16625c242b89cbb",
+      "derived_path": "server/capability_lifecycle.py",
+      "source_url": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan/blob/3535b13d72be438e586894d7a8e81923aac87276/server/capability_lifecycle.py",
+      "derived_sha256": "a2fc027a612986315c47ed1e7920a921e1ab3d2354a42ea7617b5f51245af3c3",
+      "modified": true,
+      "changes": [
+        "Add register_bytes and run_bytes for bounded already-read immutable bytes; no source/input path opens",
+        "Existing register/run delegate to byte API while preserving strict recipe parsing, digest pin, activation and filter loop",
+        "Reject invalid size/type and recursion failures using fixed error codes",
+        "Fail closed without O_NOFOLLOW; use nonblocking path read",
+        "Activation self-test shares the pure filter implementation and never changes enabled state"
+      ]
+    },
+    {
+      "source_repository": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan",
+      "source_commit": "3535b13d72be438e586894d7a8e81923aac87276",
+      "source_path": "server/source_intake.py",
+      "original_sha256": "1330561c85d197ba3ee7e1c17a15d51c1c94fde6fc06757f6fc642f895d879cc",
+      "derived_path": "server/source_intake.py",
+      "source_url": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan/blob/3535b13d72be438e586894d7a8e81923aac87276/server/source_intake.py",
+      "derived_sha256": "1bc6d7ccede429e1fb117eb4dd37d9eedb2312370058e7df63facbe60ef69ed8",
+      "modified": true,
+      "changes": [
+        "Bound both source hashing passes to observed size plus one",
+        "Fail closed without O_NOFOLLOW; use nonblocking file opens"
+      ]
+    },
+    {
+      "source_repository": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan",
+      "source_commit": "3535b13d72be438e586894d7a8e81923aac87276",
+      "source_path": "server/tests/test_capability_lifecycle.py",
+      "original_sha256": "45101ac346d946e34f84480d3b353494c6fff2892b23a356280880dd0641ef34",
+      "derived_path": "server/tests/test_capability_lifecycle.py",
+      "source_url": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan/blob/3535b13d72be438e586894d7a8e81923aac87276/server/tests/test_capability_lifecycle.py",
+      "derived_sha256": "f8f5fb6a03594b5e8d6ecb8c537d63e7ca8b9d3e780c4113016e1aa0b1d3e72c",
+      "modified": true,
+      "changes": [
+        "Byte-based restart/reuse tests with source/input path functions forbidden",
+        "Exact SHA pin, size/type boundary, binary input and delegated path-entry tests",
+        "Deep JSON parser/schema safe rejection",
+        "Prove successful and failed self-tests leave disabled registrations disabled"
+      ]
+    },
+    {
+      "source_repository": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan",
+      "source_commit": "3535b13d72be438e586894d7a8e81923aac87276",
+      "source_path": "server/tests/test_source_intake.py",
+      "original_sha256": "33ed006c3e0eede1e9adc7cd2152957beba17912f0a386dc8f0ec55cf4e21875",
+      "derived_path": "server/tests/test_source_intake.py",
+      "source_url": "https://github.com/mehmetcerdik457-ctrl/Gpt-asistan/blob/3535b13d72be438e586894d7a8e81923aac87276/server/tests/test_source_intake.py",
+      "derived_sha256": "1ab3b3bb7f6c3c6275f1d192e4eae57607abcc4e7057d8f98c01c9254f23579c",
+      "modified": true,
+      "changes": [
+        "Add continuously growing source finite-read regression"
+      ]
+    }
+  ]
+}
