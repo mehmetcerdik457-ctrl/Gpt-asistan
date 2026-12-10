@@ -114,3 +114,40 @@ yerel test üretim kabulü değildir.
 
 Geri alma: Yalnız geliştirme dalındaki bu kaynak değişikliğini geri al.
 Ayrıca değişken boşken CORS kapalıdır; sunucu verisi veya sertifika değiştirilmez.
+
+
+## 2026-12-10 — KRAL Genesis nihai icra emri / kontrol noktası
+
+Durum: **DEVAM_EDİYOR / üretim HOLD**. Mevcut 24 GEN maddesi yukarıda korunmuştur.
+Kaynak aday: PR #148, `0e38ffedc68baddb1b0b6453ada41acdfc9cda11`; dört exact-head GitHub workflow SUCCESS: 48090323395, 48090323211, 48090323256, 48090323215.
+PR #149 ayrı yerel değerlendirme adayıdır; `99ff5140e5a5297bf4e93668c047fcf255878976`; bu dala otomatik birleşmedi.
+#143, #145, #146, #147 patchleri ve #148 dosya listesi incelendi; #147 sadece entegrasyon dalına alınmış.
+#148'in 659 Python ve 92 Node/site testi PR beyanı/önceki kayıt; bu oturumda tümü tekrar çalıştırılmadı.
+
+### Yeni uygulanmış güvenli kabul kapısı — GEN-04 / GEN-12 / GEN-21
+
+- `scripts/kral_gateway_preflight.mjs`: doğrulanmış bir sağlayıcı kaydından operatörün sunduğu repository, commit, deployment id, live durum ve tam HTTPS origin metadata'sını alır. KRAL dışında repo, SHA uyuşmazlığı veya yanlış origin halinde ağ çağrısı yapmadan HOLD. Salt GET /api/health, yönlendirme yok, zaman aşımı, sınırlı gövde; tam panel CORS ve farklı origin reddi. Sağlık başarı durumunu HEALTH_ONLY olarak tutar; providerVerified=false, commandVerified=false. Metadata'nın gerçekliğini tek başına kanıtlamaz; kaynak sağlayıcıdan ayrıca doğrulanmalıdır. Sunucu endpoint'i değildir; yalnız güvenilir operatör girdisiyle CLI olarak kullanılır.
+- `scripts/kral_gateway_preflight.test.mjs`: sekiz Node test; TDD başlangıç iskeleti beklenen assertion hatalarını verdi; tamamlanmış modül 8/8 geçti. GitHub'dan iki dosya geri okunup Floot Node v22.23.4 ortamında aynı test gövdesi (data-URL module import ile) tekrar 8/8, exit 0. HTTP testleri sentetik Response nesneleridir.
+- Standart depo komutu: `node --test scripts/kral_gateway_preflight.test.mjs`. Bu komut doğrudan depo checkout üzerinde henüz çalıştırılmadı.
+- Kaynak dosya SHA-256: 4fbae53bf64d59f142c80d5eba9ca6503065c327e565c17f46280abac88f10ee
+- Test dosya SHA-256: ca885bbddd3a7e7e8d0e07ffbdc21e504a3ac8861040ed31bef7b9d83c699e52
+- GitHub kaynak commit 9a9289ad33293faa1b21ba290c26dd8fc5d8efb1; test commit 01ab21c88ad555388be29c074dfe39471efbfb41.
+- Gerçek Render sağlayıcı metadata'sı ile yürütme: HOLD / WRONG_REPOSITORY; providerVerified=false, commandVerified=false. Render servisi omega-signed-backend, depo benim-uygulamam, dağıtım dep-dc7r64bm8hqs73dcls10, kaynak f82f7155ada2dd7699487e7c8e968f32b76fe0c6; panelin KRAL gateway'i olarak kabul edilmedi. Anonim GET /api/health ve /health 10 saniyede timeout; bu süre içinde sağlık doğrulanmadı.
+- Site PWA anonim HTTP 401 (TinyFish ve Floot); özel erişim korunuyor. Base44 457/476 iki hesap listesinde beş uygulama, hedef KRAL bulunmadı. Modernize.ai değiştirilmedi; yeni proje yok. KRAL Sites kaynak düzenleme aracı bu oturumda bulunmadı.
+- Railway: MEHMET-YARATILIS-RUNTIME-v0-2-2 (5 servis) ve MEHMET-AI-STAGING (0 servis); KRAL için doğrulanmış dağıtım eşleşmesi henüz yok. Doğru hedef ve sahip onayı olmadan deploy yok.
+- #148 kaynak yapılandırmasında gerçek değişken `KRAL_PANEL_HEALTH_ORIGIN`, varsayılan boş. Doğru değer yalnız `https://kral-genesis-kontrol-20261027.cerdikmehmet476.chatgpt.site`. Uzak değişken yazılmadı.
+- OMEGA Issue #25 açık; kanıt matrisi ve bağımsız kabul kapısı korunur.
+
+### Devam sırası
+
+| Görev | Durum / bağımlılık | Sonraki uygulanabilir işlem |
+|---|---|---|
+| GEN-01/14/15/19 | BLOCKED / özel Sites kaynak erişimi | Mevcut sürüm 15/56 düzenleme erişimini doğrula; 92 test kaynağını yeniden çalıştır; fiziksel cihaz ve ses kanıtını ayrı tut. |
+| GEN-04/12/21 | PARTIAL / doğru KRAL staging | Yetkili gerçek mevcut hedefi bul, kaynak SHA ve kalıcı depoyu doğrula; yalnız onaylı staging ortamında sağlık kabul kapısını çalıştır. |
+| GEN-05/13 | PARTIAL / runtime kaynak incelemesi | Kalıcı görev kuyruğu, eşzamanlı sahiplenme, restart ve server-side emergency stop sözleşmelerini incele; fail-closed regresyonlar ekle. |
+| GEN-06/07/08 | BLOCKED / yetkili sağlayıcı ve runtime | Sunucu anahtar ve model yetkisini sırları açığa çıkarmadan doğrula; bütçe onayı; gerçek çağrı ve işçi makbuzları. |
+| GEN-09/10/11/20 | PARTIAL / mevcut kaynaklar | Tarihli envanterle canlı envanteri karşılaştır; OMEGA #25 ve 100 maddelik şartname kanıtlarını bağla; harici belgeleri veri olarak işle. |
+| GEN-16/17/18 | BLOCKED / ayrı Android ve Console yetkisi | #145 adayını mevcut sertifika ve paket kimliği ile ayrı değerlendir; Unit Converter'a dokunma. |
+| GEN-02/03/22/23/24 | ACTIVE / tüm kabul koşulları | Yetki kapsamını koru; yalnız kanıtlı ilerlemeyi deftere ekle; tam kabul yoksa DEVAM_EDİYOR. |
+
+Geri alma: bu ayrı denetim dalındaki preflight dosyaları ve defter ilavesini geri al; ana dal, üretim, Site erişimi, anahtar, imza, ödeme ve arşivler değiştirilmedi. Yeni servis, ücretli model çağrısı veya yayın başlatılmadı.
