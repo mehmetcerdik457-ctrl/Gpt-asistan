@@ -116,11 +116,40 @@ class TaskManager:
                     task_id TEXT NOT NULL UNIQUE
                 )
             """)
+            db.execute("CREATE TABLE IF NOT EXISTS task_control (singleton INTEGER PRIMARY KEY CHECK(singleton=1), stopped INTEGER NOT NULL CHECK(stopped IN (0,1)))")
+            db.execute("INSERT OR IGNORE INTO task_control(singleton,stopped) VALUES(1,0)")
             # A process restart cannot safely resume in-memory synchronous work.
             db.execute(
                 "UPDATE owner_tasks SET status='failed', error_code='PROCESS_RESTARTED', updated_at=? "
                 "WHERE status IN ('queued','running')", (int(time.time()),)
             )
+
+    @staticmethod
+    def _stopped(db):
+        row = db.execute("SELECT stopped FROM task_control WHERE singleton=1").fetchone()
+        if row is None or row[0] not in (0, 1):
+            raise RuntimeError("TASK_CONTROL_UNAVAILABLE")
+        return bool(row[0])
+
+    def control_status(self):
+        with self.store.connect() as db:
+            return {"stopped": self._stopped(db)}
+
+    def set_stopped(self, stopped):
+        """Durable task-only gate. Already admitted provider calls cannot be revoked."""
+        if type(stopped) is not bool:
+            raise ValueError("TASK_CONTROL_FLAG_INVALID")
+        with self.lock, self.store.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            self._stopped(db)
+            db.execute("UPDATE task_control SET stopped=? WHERE singleton=1", (int(stopped),))
+            if stopped:
+                db.execute(
+                    "UPDATE owner_tasks SET status='cancelled', cancel_requested=1, "
+                    "result=NULL, result_sha256=NULL, error_code='TASK_RUNTIME_STOPPED', updated_at=? "
+                    "WHERE status IN ('queued','running','awaiting_approval')", (int(time.time()),)
+                )
+        return {"stopped": stopped}
 
     @staticmethod
     def _submission_digest(model, expert, prompt, approval_required):
@@ -185,6 +214,8 @@ class TaskManager:
                     # A client key may collide with a legacy UUID. That row
                     # has no matching reservation and cannot be adopted safely.
                     raise TaskIdempotencyConflict("TASK_IDEMPOTENCY_KEY_CONFLICT")
+            if self._stopped(db):
+                raise RuntimeError("TASK_RUNTIME_STOPPED")
             active = db.execute(
                 "SELECT COUNT(*) FROM owner_tasks WHERE status IN ('queued','running','awaiting_approval')"
             ).fetchone()[0]
@@ -234,7 +265,7 @@ class TaskManager:
             with self.store.connect() as db:
                 db.execute("BEGIN IMMEDIATE")
                 row = db.execute("SELECT status,cancel_requested FROM owner_tasks WHERE task_id=?", (task_id,)).fetchone()
-                if row is None or row[0] != "queued" or row[1]:
+                if row is None or row[0] != "queued" or row[1] or self._stopped(db):
                     db.execute("UPDATE owner_tasks SET status='cancelled', updated_at=? WHERE task_id=? AND status='queued'",
                                (int(time.time()), task_id))
                     return
@@ -254,7 +285,7 @@ class TaskManager:
                     row = db.execute(
                         "SELECT status,cancel_requested FROM owner_tasks WHERE task_id=?", (task_id,)
                     ).fetchone()
-                    if row is None or row[0] != "running" or row[1]:
+                    if row is None or row[0] != "running" or row[1] or self._stopped(db):
                         db.execute(
                             "UPDATE owner_tasks SET status='cancelled', error_code='TASK_CANCELLED', "
                             "updated_at=? WHERE task_id=? AND status='running'",
