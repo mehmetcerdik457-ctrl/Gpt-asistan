@@ -217,6 +217,87 @@ class OpenAIProvider:
             raise Denied("PROVIDER_RESPONSE_INVALID", 502) from None
 
 
+class GptOssLocalProvider:
+    """Opt-in Ollama on the same host; no client endpoint, proxy, key or fallback."""
+    name = "ollama"
+    model = "gpt-oss:120b"
+    _url = "http://127.0.0.1:11434/api/chat"
+
+    def __init__(self):
+        self._slot = threading.BoundedSemaphore(1)
+
+    def configured(self):
+        return True  # Opted in, not loaded or verified; signed discovery probes inference.
+
+    def candidates(self):
+        return (self.model,)
+
+    def reply(self, model, message, *, probe=False):
+        answer, actual, ms, _ = self.reply_with_metadata(model, message, probe=probe)
+        return answer, actual, ms
+
+    def reply_with_metadata(self, model, message, *, probe=False,
+                            request_metadata=None, client_request_id=None):
+        if model != self.model:
+            raise Denied("MODEL_CONFIGURATION_INVALID", 400)
+        if (not isinstance(message, str) or not message.strip() or len(message) > 32000
+                or openai_config.contains_credential(message)):
+            raise Denied("PROVIDER_TEXT_INVALID", 400)
+        payload = {"model": self.model, "stream": False, "think": "low",
+                   "options": {"num_ctx": 8192, "num_predict": 192 if probe else 1024},
+                   "messages": [
+                       {"role": "system", "content": "Sen KRAL GPT Asistan'ın. Türkçe, kısa ve açık cevap ver. "
+                        "Belirsizliği belirt. Yalnızca metin üret; araç çalıştırdığını veya dış işlem yaptığını iddia etme."},
+                       {"role": "user", "content": message}]}
+        req = urllib.request.Request(self._url, data=json_bytes(payload), method="POST",
+                                     headers={"Content-Type": "application/json"})
+        if not self._slot.acquire(blocking=False):
+            raise Denied("LOCAL_MODEL_BUSY", 429)
+        started = time.monotonic()
+        try:
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+            with opener.open(req, timeout=MODEL_PROBE_TIMEOUT_SECONDS if probe else 30) as response:
+                raw = response.read(MAX_RESPONSE + 1)
+            if len(raw) > MAX_RESPONSE:
+                raise Denied("PROVIDER_RESPONSE_TOO_LARGE", 502)
+            data = json.loads(raw)
+            if not isinstance(data, dict):
+                raise Denied("PROVIDER_RESPONSE_INVALID", 502)
+            if data.get("model") != self.model:
+                raise Denied("PROVIDER_MODEL_CHANGED", 502)
+            if data.get("done") is not True or data.get("done_reason") != "stop":
+                raise Denied("PROVIDER_RESPONSE_INCOMPLETE", 502)
+            row = data.get("message")
+            answer = row.get("content") if isinstance(row, dict) and row.get("role") == "assistant" else None
+            if (not isinstance(answer, str) or not 1 <= len(answer.strip()) <= 16000
+                    or openai_config.contains_credential(answer)):
+                raise Denied("PROVIDER_TEXT_INVALID", 502)
+            # Ollama native chat provides no response ID. This is a gateway trace ID.
+            return answer.strip(), self.model, round((time.monotonic() - started) * 1000), {
+                "response_id": "kral_local_" + uuid.uuid4().hex, "request_id": None,
+                "http_status": 200, "retryable": False,
+            }
+        except urllib.error.HTTPError as exc:
+            status = exc.code
+            exc.close()
+            code = {404: "PROVIDER_MODEL_NOT_AVAILABLE", 429: "PROVIDER_QUOTA_OR_RATE_LIMIT"}.get(
+                status, "PROVIDER_HTTP_FAILURE")
+            raise Denied(code, 502, provider_http_status=status) from None
+        except (urllib.error.URLError, OSError, TimeoutError):
+            raise Denied("PROVIDER_CONNECTION_FAILED", 502) from None
+        except ValueError:
+            raise Denied("PROVIDER_RESPONSE_INVALID", 502) from None
+        finally:
+            self._slot.release()
+
+
+def configured_provider():
+    mode = os.getenv("KRAL_LOCAL_GPT_OSS_120B", "").strip()
+    if mode not in ("", "0", "1"):
+        raise Denied("PROVIDER_CONFIGURATION_INVALID", 503)
+    return GptOssLocalProvider() if mode == "1" else OpenAIProvider()
+
+
 class Store:
     def __init__(self, path):
         self.path = Path(path)
@@ -305,7 +386,7 @@ class Gateway:
         self.play_boundary = play_boundary
         self.rtdn_processor = rtdn_processor  # Unconfigured and disabled by default.
         self.otp = otp if otp is not None else email_otp.EmailOtp(str(store.path.with_name("kral-otp.sqlite3")))
-        self.provider = provider if provider is not None else OpenAIProvider()
+        self.provider = provider if provider is not None else configured_provider()
         self.models = {}
         self.lock = threading.Lock()
         self.probe_at = 0.0
