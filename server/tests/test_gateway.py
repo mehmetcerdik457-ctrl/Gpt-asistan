@@ -126,11 +126,11 @@ class GatewayHttpTests(unittest.TestCase):
         return data["models"][0]["id"]
 
     def test_signed_task_stop_control_auth_replay_and_restart(self):
-        self.assertEqual(self.post("tasks/control", {}), (200, {"stopped": False}))
+        self.assertEqual(self.post("tasks/control", {}), (200, {"contract": g.CONTRACT, "stopped": False}))
         status, denied = self.post("tasks/control", {"stopped": True},
                                    headers={"Content-Type": "application/json"})
         self.assertEqual((status, denied["error"]), (403, "OWNER_AUTH_REQUIRED"))
-        self.assertEqual(self.post("tasks/control", {}), (200, {"stopped": False}))
+        self.assertEqual(self.post("tasks/control", {}), (200, {"contract": g.CONTRACT, "stopped": False}))
         actual = self.verify_model()
         payload = {"model": actual, "expert": "test-engineer", "input": "review",
                    "requires_approval": True, "idempotency_key": "a" * 32}
@@ -138,7 +138,7 @@ class GatewayHttpTests(unittest.TestCase):
         self.assertEqual((status, task["status"]), (200, "awaiting_approval"))
         raw = g.json_bytes({"stopped": True})
         headers = self.signed(g.PREFIX + "tasks/control", raw)
-        self.assertEqual(self.post("tasks/control", raw, headers=headers), (200, {"stopped": True}))
+        self.assertEqual(self.post("tasks/control", raw, headers=headers), (200, {"contract": g.CONTRACT, "stopped": True}))
         status, replay = self.post("tasks/control", raw, headers=headers)
         self.assertEqual((status, replay["error"]), (403, "OWNER_AUTH_REPLAY_OR_STORAGE_DENIED"))
         status, cancelled = self.post("tasks", payload)
@@ -149,10 +149,10 @@ class GatewayHttpTests(unittest.TestCase):
         self.gateway.tasks.close()
         self.gateway = g.Gateway(g.Store(self.db), self.provider)
         self.httpd.RequestHandlerClass = g.handler_for(self.gateway)
-        self.assertEqual(self.post("tasks/control", {}), (200, {"stopped": True}))
+        self.assertEqual(self.post("tasks/control", {}), (200, {"contract": g.CONTRACT, "stopped": True}))
         status, invalid = self.post("tasks/control", {"stopped": "false"})
         self.assertEqual((status, invalid["error"]), (400, "TASK_CONTROL_FLAG_INVALID"))
-        self.assertEqual(self.post("tasks/control", {"stopped": False}), (200, {"stopped": False}))
+        self.assertEqual(self.post("tasks/control", {"stopped": False}), (200, {"contract": g.CONTRACT, "stopped": False}))
         self.assertEqual(self.post("tasks", payload)[1]["status"], "cancelled")
         self.assertEqual(len(self.provider.calls), calls)
 
