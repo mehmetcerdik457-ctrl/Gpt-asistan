@@ -32,6 +32,17 @@ jobs:
         run: |
           set -o pipefail
           python -m unittest discover -s server/tests -v 2>&1 | tee python-tests.log
+      - name: Report failing unittest names without exposing test data
+        if: failure() && hashFiles('python-tests.log') != ''
+        run: |
+          python - <<'PYTHON'
+          import re
+          with open("python-tests.log", errors="replace") as log:
+              for line in log:
+                  match = re.match(r"^(?:ERROR|FAIL): (\w+) \(([\w.]+)\)", line)
+                  if match:
+                      print(f"::error title=Python test failed::{match[2]}")
+          PYTHON
       - name: Upload Python test evidence
         if: always()
         uses: actions/upload-artifact@v4
