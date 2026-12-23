@@ -47,10 +47,10 @@ class GatedWorkerSlots:
         with self.lock:
             self.entered += 1
             position = self.entered
-        if position > 4:
-            self.probe_attempted.set()
         acquired = (self.slots.acquire(timeout=2 if timeout == -1 else timeout) if blocking
                     else self.slots.acquire(blocking=False))
+        if position > 4:
+            self.probe_attempted.set()
         if not acquired:
             return False
         if position <= 4:
